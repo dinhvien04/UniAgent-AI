@@ -1,9 +1,9 @@
 {
   "name":"uniagent-ai",
-  "version":"0.1.0",
+  "version":"0.2.0",
   "private":true,
   "type":"module",
   "description":"Local-first academic planning assistant with optional Workers AI",
-  "scripts":{"dev":"node server.mjs","test":"node --test tests/*.test.mjs","build":"node --check public/app.js && node --check public/core.js && node --check api/agent.js"},
+  "scripts":{"dev":"node server.mjs","test":"node --test tests/*.test.mjs","build":"node --check public/app.js && node --check public/core.js && node --check public/workspace-agent.js && node --check lib/agent.js && node --check api/agent.js"},
   "engines":{"node":">=22"}
 }

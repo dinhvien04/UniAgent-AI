@@ -13,7 +13,8 @@ A local-first academic workspace that helps students turn coursework, deadlines 
 - **Material library:** local full-text storage, text/Markdown upload and note editing.
 - **Practice:** source-based fill-in-the-blank quizzes and flashcards, with self-checking.
 - **Assistant:** local keyword retrieval with document/section references and optional Cloudflare Workers AI chat.
-- **Function tools:** AI can propose a task, study plan, or practice questions. The browser validates and applies each proposal only after approval.
+- **Full System AI Agent (v2):** 19 allowlisted tools cover task CRUD/status, date-based rescheduling, course/grade CRUD, schedule-aware study plans, material CRUD, quiz/flashcard generation, study time, navigation, theme and local backup. Every proposal is previewed, revalidated, and applied only after explicit approval.
+- **Workspace reasoning:** bounded records with stable IDs, deterministic GPA/time/summary reads, recent conversation context, accent-insensitive material retrieval, and persistent quiz/flashcard review history.
 - **Settings:** light/dark theme, JSON backup and restore, sample workspace, and session-only AI credentials.
 
 The sample data is illustrative, not user or university data.
@@ -22,11 +23,13 @@ The sample data is illustrative, not user or university data.
 
 ```text
 Browser workspace
-  ├── Courses, tasks, notes, review, study log → browser localStorage
-  ├── Local search → relevant document excerpts
-  └── User-enabled AI request → Vercel /api/agent
-       └── Cloudflare Workers AI Chat Completions (tool calling)
-            └── validated proposals → user approval → local workspace
+  ├── Courses, tasks, notes, review history, study log → localStorage
+  ├── Deterministic facts (GPA, time, record lists), source retrieval
+  └── Bounded context + current request + recent conversation
+       → Vercel /api/agent → intent router / relevant tool subset
+       → Cloudflare Workers AI Chat Completions
+       → validated proposals → live preview → user approval
+       → revalidation against current state → local workspace
 ```
 
 Built with modern HTML, CSS, ES modules, Node.js and Vercel Functions. The minimal dependency-free implementation makes the demo easy to inspect, run, and deploy.
@@ -63,18 +66,34 @@ Use Vercel's secret environment type and redeploy. Keep real credentials out of 
 ## Security and privacy
 
 - No external tracking scripts; no credentials in source.
-- Text content, tasks and grades stay in localStorage unless the user explicitly enables AI and makes a request; then matching excerpts plus bounded workspace summaries are sent to Cloudflare.
+- Text content, tasks and grades stay in localStorage unless the user explicitly enables AI and makes a request requiring inference; bounded workspace summaries, relevant excerpts, and recent chat context are then sent to Cloudflare. Exact local queries need no inference.
 - Source text is treated as untrusted context. Tool names and arguments are validated against an allowlist.
-- AI tools cannot delete files, execute commands or directly mutate workspace state.
+- AI tools cannot execute commands, access files outside the local workspace, change credentials, clear the workspace, import arbitrary data, or directly mutate workspace state. Individual task/course/material removal is allowed only when the user requests it and approves the exact preview. Stale proposals are rejected. Course removal unlinks related records.
+- Read-only intent requests omit tool definitions; action requests expose only relevant tools. Context, document text and previous messages are untrusted data. This router is intentionally conservative and can ask for clarification.
+- Best-effort rate limit of 12 inference requests/minute per account per warm instance. It is not a persistent/distributed quota or authentication system.
 - API request size limits, input validation, timeout, same-origin calls. Managed mode requires its access code.
 - HTML escapes user-controlled content, with restrictive CSP and privacy headers on Vercel.
 - Local storage is not encrypted, and data is scoped to a browser and origin. Do not enter highly sensitive material on shared devices.
-- No account synchronization, multi-user database, push notifications or PDF/DOCX parsing in this MVP. Paste extracted document text or use text/Markdown files. Retrieval is lexical, not vector embeddings.
+- No account synchronization, multi-user database, push notifications or PDF/DOCX parsing in this MVP. Paste extracted document text or use text/Markdown files. Retrieval is accent-insensitive lexical ranking, not vector embeddings. The assistant reads bounded records (up to 80 tasks, 40 courses/materials, 5 excerpts, 8 recent chat messages), while deterministic summaries and actions use local records. Large or ambiguous requests may need clarification. The context window and model quality remain finite.
 - Live model quality and tool support depend on the chosen provider/model. Test outputs before relying on them.
 
 ## Test coverage
 
-`npm test` executes unit tests for date arithmetic, GPA, task completion, study-plan generation, retrieval, quiz creation, import validation, API errors, and allowlisted function-call responses. The provider is mocked in unit tests so no real API spend is required.
+`npm test` executes unit tests for date arithmetic, GPA, task completion, study-plan generation, retrieval, quiz creation, import validation, API errors, and allowlisted function-call responses. Additional tests cover all 19 tool types, Vietnamese/English intent routing, accurate GPA, practice history, workload-aware planning, stale proposals, unknown IDs, cross-origin rejection and provider failure. The provider is mocked in unit tests so no real API spend is required. Run the live demo using the configured access code separately.
+
+## Example assistant requests
+
+- “GPA hiện tại của tao là bao nhiêu?” (local weighted calculation)
+- “Hôm nay tao cần làm gì?” (workspace context)
+- “Tạo task ôn Blockchain ngày mai, 45 phút, ưu tiên cao.”
+- “Dời tất cả bài tập ngày mai sang ngày kia.”
+- “Đổi điểm môn Blockchain thành 3.8.”
+- “Lập kế hoạch ôn Blockchain đến 2026-12-30, mỗi ngày 90 phút.”
+- “Tạo flashcard từ tài liệu Blockchain.”
+- “Tao học yếu phần nào?” (uses recorded review history)
+- “Mở lịch học.”
+
+The model may request clarifications. User approval, not model output, controls writes. Credentials, destructive workspace-wide reset, and backup import remain manual-only.
 
 ## Competition transparency
 
