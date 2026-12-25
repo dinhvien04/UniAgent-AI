@@ -98,3 +98,15 @@ The model may request clarifications. User approval, not model output, controls 
 ## Competition transparency
 
 The application is intended as a new project for the Cosmo Hacks build window. AI assistance was used in the development and testing process. The participant should inspect, understand, and accurately explain the code, verify all functionality, and disclose AI usage and any pre-existing material when submitting. The product does not train a new LLM; it integrates a hosted model with locally built academic workflows.
+
+## UniAgent 3.0 — source-grounded academic assistant
+
+The app ships **67 original bilingual-topic (Vietnamese explanations, English and Vietnamese keywords) study notes across 10 subjects** and **43 authored Vietnamese multiple-choice questions**. These are a small, curated knowledge base, not a fine-tuned LLM or a complete academic dataset. References link to NIST, Ethereum, OMG, MIT OCW, MDN, PostgreSQL, Python, OpenStax, Google, UK Government Analysis Function and an academic review of study techniques. Notes are original explanatory summaries; linked pages are further reading (not wholesale reproductions).
+
+- Browse/filter/search the reference library without enabling AI. Reference notes remain independent of personal materials and are never written as personal course data.
+- Server-side retrieval ranks relevant notes using bilingual aliases, phrase matching, token rarity and thresholds; short explicitly referential follow-ups can inherit a prior topic. This is lexical RAG with bilingual expansion, not vector embeddings. Personal-notes retrieval uses title-aware BM25-style scoring and aliases to bridge English/Vietnamese.
+- AI receives bounded retrieved notes, selected personal excerpts, recent context and workspace facts. Citation IDs are resolved against actual retrieved records; clickable reference URLs are allowlisted by the bundled registry. Further reading is labelled separately from cited notes.
+- Simple broad-subject Vietnamese quiz/flashcard requests with explicit counts can use the authored bank rather than depend on model-generated phrasing. More specific or unsupported requests are sent to the configured model. Every workspace mutation remains a proposal requiring approval.
+- If the model is rate-limited, temporarily unavailable or has a network failure, relevant read-only knowledge questions can return the original reference notes, explicitly labelled as non-LLM output; no actions are fabricated.
+- Study materials accept TXT, Markdown, CSV, JSON, Python, JS, TS, HTML, CSS, SQL, Java, C/C++, PHP and Solidity text files up to 100 KB. Source text is only searched, **never executed**. Do not upload secrets, credentials or confidential records. No PDF/DOCX binary parser or cross-device sync is included.
+- Importing or adding a note updates retrievable context immediately; model weights do not change. No extra API key or database is required.

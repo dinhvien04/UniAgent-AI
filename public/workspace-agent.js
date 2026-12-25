@@ -1,7 +1,8 @@
 // Shared, deterministic workspace data and action layer. Never evaluate model code.
+import {searchKnowledge,KNOWLEDGE} from './knowledge.js';
 import {addDays,daysBetween,validDate,dateKey,clean,weightedGPA,makeTask,makeQuiz,makeFlashcards,completeTask,newId,COLORS,chunks} from './core.js';
-export const PAGES={dashboard:'Overview — deadlines, progress, GPA and study time',tasks:'Tasks — add, edit, complete, reopen, prioritize, delete and filter deadlines',calendar:'Study planner — weekly calendar, daily study plan and scheduled tasks',courses:'Courses & grades — course name, code, credits, 4.0 grade and weighted GPA',library:'Study materials — paste or import TXT/Markdown, search, edit, remove',review:'Practice & review — quiz, flashcards, answers and review history',assistant:'AI Assistant — chat, document evidence and approval cards',settings:'Settings & data — connection mode, access code, themes, JSON export/import and reset'};
-export const SYSTEM_GUIDE='UniAgent is a local-first academic workspace. Pages: '+Object.entries(PAGES).map(([k,v])=>k+': '+v).join('; ')+'. Data is browser-local, not synced to school or calendar accounts. Dates are local YYYY-MM-DD; grades are 0–4, credits 1–30. A course can have no grade. Weighted GPA excludes ungraded courses. Completing a task logs its planned minutes once; reopening removes its linked log. Manual study logs are independent. Removing a course unlinks its tasks/materials, not deletes them. Practice is source-based and creating a set replaces that type of practice; historical attempts are retained. Never invent grades, exam schedules, user records, file contents or school policies. No PDF/DOCX parsing, external notifications, school integration, or automatic backups. Users may paste extracted text. Settings credentials, imports, resets and permanent bulk deletion are manual-only. Model proposals never execute until the user approves. Read-only answers need no tools. If scope or target is unclear, ask.';
+export const PAGES={dashboard:'Overview — deadlines, progress, GPA and study time',tasks:'Tasks — add, edit, complete, reopen, prioritize, delete and filter deadlines',calendar:'Study planner — weekly calendar, daily study plan and scheduled tasks',courses:'Courses & grades — course name, code, credits, 4.0 grade and weighted GPA',library:'Study materials — paste or import supported UTF-8 text/code files, search, edit, remove; browse the independent academic knowledge base',review:'Practice & review — quiz, flashcards, answers and review history',assistant:'AI Assistant — chat, document evidence and approval cards',settings:'Settings & data — connection mode, access code, themes, JSON export/import and reset'};
+export const SYSTEM_GUIDE='UniAgent is a local-first academic workspace. Pages: '+Object.entries(PAGES).map(([k,v])=>k+': '+v).join('; ')+'. Data is browser-local, not synced to school or calendar accounts. Dates are local YYYY-MM-DD; grades are 0–4, credits 1–30. A course can have no grade. Weighted GPA excludes ungraded courses. Completing a task logs its planned minutes once; reopening removes its linked log. Manual study logs are independent. Removing a course unlinks its tasks/materials, not deletes them. Practice is source-based and creating a set replaces that type of practice; historical attempts are retained. Never invent grades, exam schedules, user records, file contents or school policies. The academic knowledge base contains original topical notes with further-reading references; it is separate from personal materials. No PDF/DOCX parsing, external notifications, school integration, or automatic backups. Users may paste extracted text. Settings credentials, imports, resets and permanent bulk deletion are manual-only. Model proposals never execute until the user approves. Read-only answers need no tools. If scope or target is unclear, ask.';
 export const fold=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
 const STOP=new Set('a an the is are in on at to for of and or with how what when where which i my me you can please help tra toi tao minh hay gi nao cua va trong cho ve co mot cac nhung nay do day lam nhu the'.split(' '));
 const words=s=>fold(s).match(/[\p{L}\p{N}]+/gu)?.filter(x=>x.length>1&&!STOP.has(x))||[];
@@ -27,8 +28,36 @@ export function queryDates(q,today){
 }
 export function materialSearch(docs,query,limit=5,courses=[]){
   const q=fold(query),courseIds=new Set(courses.filter(c=>fold(c.name).length>2&&q.includes(fold(c.name))||c.code&&q.includes(fold(c.code))).map(c=>c.id));
-  const all=docs.flatMap(d=>chunks(d).map(c=>({...c,courseId:d.courseId||'',score:matchScore(c.title+' '+c.text,query)+(q.includes(fold(d.title))?2:0)+(courseIds.has(d.courseId)?1:0)})));
-  return all.filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,limit);
+  const direct=new Set(words(query)),expanded=new Set();
+  // Topic aliases bridge Vietnamese/English terminology without a remote embedding request.
+  for(const hit of searchKnowledge(query,{limit:3})){
+    const k=KNOWLEDGE.find(x=>x.id===hit.id);
+    if(k)for(const t of words(k.title+' '+k.aliases.join(' ')))if(!direct.has(t))expanded.add(t);
+  }
+  const all=docs.flatMap(d=>chunks(d).map(c=>({...c,courseId:d.courseId||'',titleWords:words(c.title),bodyWords:words(c.text)})));
+  if(!all.length)return [];
+  const df=new Map();
+  for(const r of all)for(const t of new Set([...r.titleWords,...r.bodyWords]))if(direct.has(t)||expanded.has(t))df.set(t,(df.get(t)||0)+1);
+  const weight=t=>Math.log(1+(all.length-(df.get(t)||0)+.5)/((df.get(t)||0)+.5));
+  const avg=all.reduce((n,r)=>n+r.bodyWords.length,0)/Math.max(1,all.length)||1;
+  const scored=all.map(r=>{
+    const body=countBy(r.bodyWords,t=>t),title=countBy(r.titleWords,t=>t);let score=0,matched=0;
+    for(const t of new Set([...direct,...expanded])){
+      const tf=body[t]||0,tt=title[t]||0;
+      if(!tf&&!tt)continue;
+      matched++;
+      const relevance=direct.has(t)?1:.45;
+      score+=weight(t)*relevance*(tf*2.2/(tf+1.2*(.25+.75*r.bodyWords.length/avg))+(tt?2.4:0));
+    }
+    if(q.includes(fold(r.title))&&fold(r.title).length>2)score+=6;
+    if(courseIds.has(r.courseId))score+=2;
+    return {id:r.id,title:r.title,section:r.section,text:r.text,courseId:r.courseId,score,matched};
+  }).filter(r=>r.score>0).sort((a,b)=>b.score-a.score);
+  // Prefer a varied set, then fill remaining slots with other chunks from a matching document.
+  const chosen=[],seen=new Set(),max=Math.min(8,Math.max(1,limit));
+  for(const r of scored)if(!seen.has(r.id)&&chosen.length<max){chosen.push(r);seen.add(r.id)}
+  for(const r of scored)if(!chosen.includes(r)&&chosen.length<max)chosen.push(r);
+  return chosen.sort((a,b)=>b.score-a.score).map(({matched,...r})=>r);
 }
 const recent=(rows,n)=>rows.slice(-n);
 export function workspaceContext(state,query,{today=dateKey(),page='assistant',history=[],mode='local'}={}){

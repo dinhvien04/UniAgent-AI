@@ -19,7 +19,22 @@ s.docs=[{id:'d1',title:'Blockchain fundamentals (sample)',courseId:'c1',text:'A 
 s.studyLog=[{date:addDays(today,-4),minutes:45},{date:addDays(today,-2),minutes:80},{date:addDays(today,-1),minutes:50},{date:today,minutes:40}];return s}
 export function weightedGPA(courses){const graded=courses.filter(c=>c.grade!==null&&c.grade!==''&&Number.isFinite(Number(c.grade))&&Number(c.grade)>=0&&Number(c.grade)<=4&&Number(c.credits)>0);const credits=graded.reduce((a,c)=>a+Number(c.credits),0);return credits?graded.reduce((a,c)=>a+Number(c.credits)*Number(c.grade),0)/credits:null}
 export function makePlan({courseId,topic,deadline,minutes=60,today=dateKey()}){if(!validDate(deadline)||deadline<today)throw Error('Choose an exam date today or later.');const days=Math.min(21,daysBetween(today,deadline)+1);const phases=['Review fundamentals','Practice key concepts','Apply knowledge to exercises','Identify weak areas','Active recall & self-test','Review mistakes','Final recap'];return Array.from({length:days},(_,i)=>makeTask({title:clean(topic||'Study',90)+' — '+(i===days-1?'Final recap':phases[i%phases.length]),courseId,date:addDays(today,i),minutes,priority:i>=days-2?'high':'medium'}))}
-export function chunks(doc){const raw=(doc.text||'').split(/\n\s*\n|(?<=[.!?])\s+(?=[A-ZÀ-Ỹ])/u);const result=[];let buf='';for(const p of raw){if((buf+' '+p).length>620&&buf){result.push(buf.trim());buf=''}buf+=(buf?' ':'')+p;while(buf.length>850){result.push(buf.slice(0,620));buf=buf.slice(620)}}if(buf.trim())result.push(buf.trim());return result.map((text,i)=>({id:doc.id,title:doc.title,section:i+1,text}))}
+export function chunks(doc){
+ const source=String(doc.text||''),code=/\.(?:py|js|ts|html|css|sql|java|cpp|c|php|sol|json|csv)$/i.test(doc.title||'');
+ const raw=code?source.split(/(?<=\n)/):source.split(/\n\s*\n|(?<=[.!?])\s+(?=[A-ZÀ-Ỹ])/u);
+ const result=[];let buf='';
+ for(const p of raw){
+   const sep=code?'':' ';
+   if((buf+sep+p).length>720&&buf){result.push(buf.trim());buf=''}
+   buf+=(buf?sep:'')+p;
+   while(buf.length>850){
+     let cut=buf.lastIndexOf(code?'\n':' ',720);if(cut<430)cut=720;
+     result.push(buf.slice(0,cut).trim());buf=buf.slice(cut).trimStart();
+   }
+ }
+ if(buf.trim())result.push(buf.trim());
+ return result.filter(Boolean).map((text,i)=>({id:doc.id,title:doc.title,section:i+1,text}));
+}
 const STOP=new Set('the a an is of to in and for with on are what how does do about this that it me you from explain please can hãy là gì của và một trong cho về có các'.split(' '));
 export function tokens(s){return (String(s).toLowerCase().normalize('NFC').match(/[\p{L}\p{N}]+/gu)||[]).filter(x=>x.length>1&&!STOP.has(x))}
 export function retrieve(docs,question,limit=5){const q=new Set(tokens(question));if(!q.size)return [];return docs.flatMap(chunks).map(c=>{const t=tokens(c.text+' '+c.title);const match=t.reduce((n,x)=>n+(q.has(x)?1:0),0);return {...c,score:match/Math.sqrt(Math.max(1,t.length))}}).filter(c=>c.score>0).sort((a,b)=>b.score-a.score).slice(0,Math.min(limit,8))}
