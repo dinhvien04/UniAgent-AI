@@ -66,10 +66,10 @@ Use Vercel's secret environment type and redeploy. Keep real credentials out of 
 ## Security and privacy
 
 - No external tracking scripts; no credentials in source.
-- Text content, tasks and grades stay in localStorage unless the user explicitly enables AI and makes a request requiring inference; bounded workspace summaries, relevant excerpts, and recent chat context are then sent to Cloudflare. Exact local queries need no inference.
+- Text content, tasks and grades stay in localStorage unless the user explicitly enables AI and makes a request requiring inference; bounded workspace summaries, relevant excerpts, and recent chat context are then sent to Cloudflare. Exact local queries and fully specified command proposals can use deterministic workspace logic without inference. Ambiguous or generative requests use the model.
 - Source text is treated as untrusted context. Tool names and arguments are validated against an allowlist.
 - AI tools cannot execute commands, access files outside the local workspace, change credentials, clear the workspace, import arbitrary data, or directly mutate workspace state. Individual task/course/material removal is allowed only when the user requests it and approves the exact preview. Stale proposals are rejected. Course removal unlinks related records.
-- Read-only intent requests omit tool definitions; action requests expose only relevant tools. Context, document text and previous messages are untrusted data. This router is intentionally conservative and can ask for clarification.
+- Read-only intent requests omit tool definitions; action requests expose only relevant tools. Context, document text and previous messages are untrusted data. This router is intentionally conservative and can ask for clarification. Exact commands with explicit targets and values use deterministic proposal construction; no automatic action or fallback guessing.
 - Best-effort rate limit of 12 inference requests/minute per account per warm instance. It is not a persistent/distributed quota or authentication system.
 - API request size limits, input validation, timeout, same-origin calls. Managed mode requires its access code.
 - HTML escapes user-controlled content, with restrictive CSP and privacy headers on Vercel.

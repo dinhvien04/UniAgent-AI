@@ -4,6 +4,7 @@ import {sampleState,initialState,weightedGPA,validateImport} from '../public/cor
 import {routeIntent,workspaceContext,sanitizedContext,prepareAction,applyWorkspaceAction,recordPractice,deterministicAnswer,materialSearch,queryDates,validateAction} from '../public/workspace-agent.js';
 import {TOOL_SPECS} from '../lib/agent.js';
 import {handle} from '../api/agent.js';
+import {preciseProposal} from '../lib/precise.js';
 const today='2026-12-25';
 const sample=()=>sampleState(today);
 const apply=(state,action)=>{const p=prepareAction(action,state,today);return applyWorkspaceAction(action,state,p.signature,today)};
@@ -46,3 +47,11 @@ test('clarification follow-up retains the intended task, not all tools',()=>asse
 test('unrelated follow-up knowledge question does not inherit tools',()=>assert.deepEqual(routeIntent('Blockchain là gì?',[{role:'user',text:'Tạo task'},{role:'assistant',text:'Ngày nào?'}]).tools,[]));
 test('add course field is distinct from action name; edit name and credits',()=>{let s=apply(sample(),{name:'create_course',courseName:'Data Science',credits:3}).state;const c=s.courses.at(-1);assert.equal(c.name,'Data Science');s=apply(s,{name:'edit_course',courseId:c.id,courseName:'Data Science 2',credits:4}).state;assert.equal(s.courses.at(-1).name,'Data Science 2');assert.equal(s.courses.at(-1).credits,4)});
 test('old backups receive empty practice history without breaking',()=>{const s=sample();delete s.practiceHistory;assert.deepEqual(validateImport(s).practiceHistory,[])});
+
+const exact=q=>preciseProposal(q,workspaceContext(sample(),q,{today}),routeIntent(q));
+test('precise course creation and grade change do not depend on model formatting',()=>{assert.deepEqual(exact('Tạo môn học mới có tên AI Test, mã AI099, 2 tín chỉ và chưa có điểm.'),{name:'create_course',courseName:'AI Test',credits:2,code:'AI099',grade:null});assert.equal(exact('Đổi điểm của môn Blockchain & Applications thành 3.8 trên thang điểm 4.').grade,3.8);assert.equal(exact('Đổi điểm của môn Blockchain & Applications thành 8.0'),null)});
+test('single task edit cannot call bulk reschedule',()=>{const q='Đổi hạn của task Prepare system design diagrams về ngày 2026-12-26, giữ nguyên các thông tin khác.';assert.deepEqual(routeIntent(q).tools,['edit_task']);assert.deepEqual(exact(q),{name:'edit_task',taskId:'t2',date:'2026-12-26'})});
+test('precise plan uses actual course and explicit daily budget',()=>{const a=exact('Lập kế hoạch ôn tập môn Blockchain & Applications đến ngày 2026-12-30, mỗi ngày chỉ có tổng cộng 90 phút học.');assert.equal(a.name,'create_study_plan');assert.equal(a.courseId,'c1');assert.equal(a.deadline,'2026-12-30');assert.equal(a.minutes,90);assert.equal(exact('Lập kế hoạch ôn Blockchain'),null)});
+test('precise navigation and log actions require clear scope',()=>{assert.deepEqual(exact('Mở lịch học'),{name:'open_page',page:'calendar'});assert.deepEqual(exact('Ghi lại hôm nay tao học 45 phút'),{name:'log_study_time',date:today,minutes:45})});
+test('source practice chooses actual material only',()=>{const a=exact('Tạo 3 flashcard từ tài liệu Blockchain fundamentals (sample)');assert.equal(a.name,'generate_from_material');assert.equal(a.materialId,'d1');assert.equal(a.count,3)});
+test('precise API action still requires access authorization and returns a proposal only',async()=>{const q='Đổi điểm môn Blockchain & Applications thành 3.8';const r=await handle(request(q),{},()=>{throw Error('should not call model')});const j=await r.json();assert.equal(j.mode,'workspace');assert.equal(j.actions[0].grade,3.8);assert.equal(j.actions[0].name,'edit_course')});

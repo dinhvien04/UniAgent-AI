@@ -93,7 +93,7 @@ export function routeIntent(prompt,history=[]){
  }
  const groups=[];
  if(/\b(task|tasks|deadline|bai tap|cong viec|nhiem vu|han nop|viec)\b/.test(q)||/\b(doi lich|reschedule|move|chuyen)\b/.test(q)&&/\b(ngay|mai|kia|today|tomorrow|day)\b/.test(q))groups.push('task');
- if(/\b(ke hoach|lich on|lich hoc|lich thi|plan|study schedule|on tap)\b/.test(q)&&/\b(lap|tao|len|plan|make|create|schedule|build|generate)\b/.test(q))groups.push('plan');
+ if(/\b(ke hoach|lich on|lich hoc|lich thi|plan|study schedule)\b/.test(q)&&/\b(lap|tao|len|plan|make|create|schedule|build|generate)\b/.test(q))groups.push('plan');
  if(/\b(mon hoc|mon|course|subject|tin chi|credits|diem|grade|gpa)\b/.test(q)&&!groups.includes('plan')&&!groups.includes('task'))groups.push('course');
  if(/\b(quiz|flashcard|flashcards|cau hoi|de thi|de on|trac nghiem|practice|bai kiem tra|the ghi nho)\b/.test(q))groups.push('practice');
  if(/\b(tai lieu|ghi chu|material|document|note|notes)\b/.test(q)&&!groups.includes('practice'))groups.push('material');
@@ -110,14 +110,14 @@ export function routeIntent(prompt,history=[]){
  const create=/\b(tao|them|lap|len|dat|generate|create|add|make|build)\b/.test(q);
  const edit=/\b(doi|sua|cap nhat|chinh|chuyen|dich|edit|update|move|reschedule|change|set)\b/.test(q);
  const status=/\b(hoan thanh|danh dau|mo lai|hoc xong|lam xong|complete|reopen|mark|done)\b/.test(q);
- const bulk=/\b(tat ca|toan bo|all|every|nhung|cac)\b/.test(q);
+ const bulk=/\b(tat ca|toan bo|all|every|(?:nhung|cac) (?:task|bai tap|cong viec|nhiem vu))\b/.test(q);
  const navigation=/\b(mo trang|mo lich|mo menu|open (?:the )?(?:page|calendar|dashboard|settings|library|quiz|courses|tasks)|go to|chuyen den)\b/.test(q);
  const tools=[];
  for(const g of groups){
   if(g==='task'){
    if(create)tools.push('create_task');
    if(status)tools.push('set_task_status');
-   if(edit&&!navigation)tools.push(bulk?'reschedule_day':'edit_task',...(bulk?[]:['reschedule_day']));
+   if(edit&&!navigation)tools.push(bulk?'reschedule_day':'edit_task');
    if(remove)tools.push('remove_task');
   }
   if(g==='course'&&!navigation){
