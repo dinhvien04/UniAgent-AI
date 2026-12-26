@@ -94,3 +94,13 @@ const report = analyzeProgress(state, options);
 ### Concurrent-main checkpoint
 
 While this module was tested, main advanced to `5d23455f1e1fb3457cc83fc19554e4ce69e23a7b` (Tech Lead's P0 smoke record and competition sprint ownership clarification). The new WORKSTREAMS instructions confirm that independent learning algorithms and UI contracts are this scope; no overlap with the three changed files. Rebased the scoped commit on that main and reran full tests/build before fast-forward publishing. Tech Lead's P0 evidence is independent and preserved; this task made no Cloudflare/API/tool validation changes.
+
+---
+
+## 2026-12-26 — Public AI bilingual browser-regression repair (owner requested fix)
+
+Base: `83b9b61f5e0751ec176945476800a0d4a8089d21`. [Handoff CI #64](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51962220030) passed; [UI CI #61](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51962220061) failed at mobile public demo source assertion. The actual logged failure is `public demo reply must render returned synthetic sources` at `scripts/ui-smoke.mjs:247`; desktop had passed. Reproduced the exact translated starter locally with `translate('vi','Explain binary search') === 'Giải thích tìm kiếm nhị phân'`. The old test mock matched only /binary search/i and sent a task proposal to all other prompts, including the Vietnamese read-only prompt. This is a test-fixture defect, not evidence that the real Cloudflare provider sent an unsolicited task.
+
+- Scoped repair of the P0-added synthetic browser scenario in `scripts/ui-smoke.mjs`, coordinated here for UI/Tech Lead: explicit independent English and Vietnamese read/task prompt expectations; reject unexpected input rather than defaulting to a mutation proposal. Assert the exact localized starter/request sequence, real rendered returned source, zero unsolicited proposals/task mutations on read, approval-only mutation and 429/no fallback unchanged. No UI runtime, adaptive module, Cloudflare API, quota, tool validation, provider, credentials or storage modifications. No relaxation of the failing source assertion.
+- Local baseline and candidate `npm test` **312/312 PASS**, `npm run build` PASS, `node --check scripts/ui-smoke.mjs`, offline HTML preview build and `git diff --check` PASS. Local browser startup BLOCKED by missing Chromium binary; run actual GitHub Chromium workflow on a test-only checkpoint before publishing main. Synthetic provider fixture is not live inference evidence.
+- Production status at base was Vercel success. A non-mutating public GET capability probe timed out in this environment; no live public quota-store or provider availability claim. Tech Lead retains P0 acceptance; do not weaken quota/authentication or request secrets.

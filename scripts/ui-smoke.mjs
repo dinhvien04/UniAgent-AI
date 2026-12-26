@@ -202,13 +202,19 @@ try{
     const goalSnapshot=await p.evaluate(()=>localStorage.getItem('uniagent-ui-weekly-goal-v1'));
     // Public-mode UI contract: synthetic API only; real production is Tech Lead's live gate.
     await p.unroute('**/api/agent');
-    let publicPosts=0;
+    const publicPosts=[];
+    // Both locales must exercise the same *read-only* demo prompt contract.
+    // Unexpected prompts fail explicitly; never give a task proposal to every
+    // non-English/nonmatching prompt, which hid the Vietnamese source path.
+    const knowledgePrompt=drawer?'Giải thích tìm kiếm nhị phân':'Explain binary search';
+    const taskPrompt=drawer?'Tạo công việc Demo revision ngày mai 30 phút ưu tiên cao':'Create a task called Demo revision tomorrow for 30 minutes priority high';
     await p.route('**/api/agent',async route=>{
       if(route.request().method()==='GET')return route.fulfill({json:{public:{available:true},managed:true}});
-      const body=route.request().postDataJSON();assert.deepEqual(body.config,{mode:'public'});publicPosts++;
+      const body=route.request().postDataJSON();assert.deepEqual(body.config,{mode:'public'});publicPosts.push(body.prompt);
       if(body.prompt==='Public quota test')return route.fulfill({status:429,json:{error:'Public AI quota reached. Please wait or try again after the daily reset.',code:'PUBLIC_QUOTA'}});
-      if(/binary search/i.test(body.prompt))return route.fulfill({json:{mode:'ai',reply:'Synthetic provider response for binary search [K1].',sources:[{key:'K1',title:'Binary search',reference:'Sample reference',url:'https://www.openstax.org/'}],actions:[],retrieval:{strategy:'hybrid'}}});
-      return route.fulfill({json:{mode:'workspace',inference:true,reply:'Review the proposed task.',actions:[{name:'create_task',title:'Demo revision',courseId:'',date:new Date().toISOString().slice(0,10),priority:'high',minutes:30}]}});
+      if(body.prompt===knowledgePrompt)return route.fulfill({json:{mode:'ai',reply:'Synthetic provider response for binary search [K1].',sources:[{key:'K1',title:'Binary search',reference:'Sample reference',url:'https://www.openstax.org/'}],actions:[],retrieval:{strategy:'hybrid'}}});
+      if(body.prompt===taskPrompt)return route.fulfill({json:{mode:'workspace',inference:true,reply:'Review the proposed task.',actions:[{name:'create_task',title:'Demo revision',courseId:'',date:new Date().toISOString().slice(0,10),priority:'high',minutes:30}]}});
+      return route.fulfill({status:400,json:{error:'Unexpected synthetic demo prompt'}});
     });
     await p.locator('a[href="?demo=1#dashboard"]').click();await p.locator('.demo-guide').waitFor();
     if(drawer){await p.locator('#menu').click();await p.locator('#drawer-language').selectOption('vi');await p.keyboard.press('Escape');assert.equal(await p.locator('html').getAttribute('lang'),'vi');}
@@ -243,18 +249,22 @@ try{
     await p.locator('.demo-steps [data-action=go-assistant]').click();
     const demoTasks=Number(await p.locator('#nav-count').textContent());
     await p.locator('[data-action=chat-starter][data-id="2"]').click();
+    assert.equal(await p.locator('#prompt').inputValue(),knowledgePrompt,'localized read starter must prefill the expected question');
     await p.locator('.chat-send').click();await p.locator('.chat-message.assistant').nth(1).waitFor();
-    assert.ok(await p.locator('.source-list .source-item').count()>0,'public demo reply must render returned synthetic sources');
-    await p.locator('#prompt').fill(drawer?'Tạo công việc Demo revision ngày mai 30 phút ưu tiên cao':'Create a task called Demo revision tomorrow for 30 minutes priority high');
+    await p.locator('.source-list .source-item').first().waitFor();
+    assert.deepEqual(publicPosts,[knowledgePrompt],'public demo read prompt must reach the synthetic API unchanged');
+    assert.equal(await p.locator('.action-card').count(),0,'read-only demo prompt must not propose a mutation');
+    assert.equal(Number(await p.locator('#nav-count').textContent()),demoTasks);
+    await p.locator('#prompt').fill(taskPrompt);
     await p.locator('.chat-send').click();await p.locator('.action-card[data-status=pending]').waitFor();
     assert.equal(Number(await p.locator('#nav-count').textContent()),demoTasks);
     await p.locator('.action-card [data-action=apply-action]').last().click();
     assert.ok(await p.locator('.action-card[data-status=applied]').isVisible());
     assert.equal(Number(await p.locator('#nav-count').textContent()),demoTasks+1);
-    assert.equal(publicPosts,2,'demo knowledge and task prompts must both reach the API');
+    assert.deepEqual(publicPosts,[knowledgePrompt,taskPrompt],'localized demo knowledge and task prompts must both reach the API');
     assert.match(await p.locator('.chat-header .pill').textContent(),drawer?/AI đã kết nối/:/AI connected/);
     await p.locator('#prompt').fill('Public quota test');await p.locator('.chat-send').click();
-    await p.locator('.chat-error').last().waitFor();assert.equal(publicPosts,3);
+    await p.locator('.chat-error').last().waitFor();assert.deepEqual(publicPosts,[knowledgePrompt,taskPrompt,'Public quota test']);
     assert.match(await p.locator('.chat-header .pill').textContent(),drawer?/AI chưa khả dụng/:/AI unavailable/);
     assert.equal(await p.locator('.action-card').count(),1,'quota failure must not create local proposals');
     await screenshot(p,name+'-demo-assistant');
