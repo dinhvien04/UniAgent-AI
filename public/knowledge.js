@@ -14,9 +14,18 @@ const categories={
  'Data visualization':['data visualization','trực quan hóa dữ liệu','trực quan dữ liệu','data visualisation'],
  'Machine learning':['machine learning','học máy','ml'],
  'Calculus':['calculus','giải tích'],
- 'Study skills':['study skills','phương pháp học','ôn thi hiệu quả','cách học hiệu quả']
+ 'Study skills':['study skills','phương pháp học','ôn thi hiệu quả','cách học hiệu quả'],
+ 'Operating systems':['operating system','hệ điều hành'],
+ 'Computer networks':['computer network','mạng máy tính'],
+ 'Software engineering':['software engineering','công nghệ phần mềm','kỹ nghệ phần mềm'],
+ 'Linear algebra':['linear algebra','đại số tuyến tính'],
+ 'Discrete mathematics':['discrete math','toán rời rạc'],
+ 'Java & OOP':['java oop','lập trình java'],
+ 'Research & academic writing':['academic writing','research methods','nghiên cứu khoa học','viết học thuật'],
+ 'Economics':['economics','kinh tế học'],
+ 'Physics':['physics','vật lý']
 };
-const index=KNOWLEDGE.map(k=>({...k,terms:[...new Set(tokens(k.title+' '+k.aliases.join(' ')+' '+k.category))],normalizedAliases:k.aliases.map(normalize),normalizedTitle:normalize(k.title),categories:categories[k.category].map(normalize)}));
+const index=KNOWLEDGE.map(k=>({...k,terms:[...new Set(tokens(k.title+' '+k.aliases.join(' ')+' '+k.category))],normalizedAliases:k.aliases.map(normalize),normalizedTitle:normalize(k.title),categories:(categories[k.category]||[k.category]).map(normalize)}));
 const idf=new Map();for(const k of index)for(const t of k.terms)idf.set(t,(idf.get(t)||0)+1);
 const weight=t=>Math.log(1+(index.length-(idf.get(t)||0)+0.5)/((idf.get(t)||0)+0.5));
 function direct(query){

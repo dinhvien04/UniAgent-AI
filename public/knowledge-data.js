@@ -1,7 +1,9 @@
+import {EXTRA_REFERENCES,EXTRA_GROUPS} from './knowledge-extra.js';
 // Original bilingual study notes, not copied textbook passages. Links are further reading.
 // Each record: stable ID, topic, aliases (| separated), short study explanation, source key.
-export const KNOWLEDGE_VERSION='2026-12-25';
+export const KNOWLEDGE_VERSION='2026-12-25-v4';
 export const REFERENCES={
+ ...EXTRA_REFERENCES,
  blockchain:{name:'NIST — Blockchain Technology Overview (IR 8202)',url:'https://csrc.nist.gov/pubs/ir/8202/final'},
  gas:{name:'Ethereum — Gas and fees',url:'https://ethereum.org/developers/docs/gas/'},
  pos:{name:'Ethereum — Gasper / proof of stake',url:'https://ethereum.org/developers/docs/consensus-mechanisms/pos/gasper/'},
@@ -106,5 +108,7 @@ const groups=[
  ['study-feedback','Feedback / Học từ lỗi','feedback|error log|sổ lỗi|ôn lỗi sai|phản hồi','Sau câu sai, ghi lại lỗi khái niệm, lỗi thao tác hoặc lỗi đọc đề; tự giải lại khi không nhìn đáp án. Kết hợp phản hồi với kiểm tra lại sau một khoảng.','learning']
  ]]
 ];
-export const KNOWLEDGE=Object.freeze(groups.flatMap(([category,records])=>records.map(([id,title,aliases,text,reference])=>Object.freeze({id,category,title,aliases:aliases.split('|'),text,reference}))));
-export const CATEGORIES=groups.map(([name,records])=>({name,count:records.length}));
+const combined=new Map();for(const [name,records] of [...groups,...EXTRA_GROUPS])combined.set(name,[...(combined.get(name)||[]),...records]);
+const allGroups=[...combined.entries()];
+export const KNOWLEDGE=Object.freeze(allGroups.flatMap(([category,records])=>records.map(([id,title,aliases,text,reference])=>Object.freeze({id,category,title,aliases:aliases.split('|'),text,reference}))));
+export const CATEGORIES=allGroups.map(([name,records])=>({name,count:records.length}));

@@ -12,7 +12,7 @@ A local-first academic workspace that helps students turn coursework, deadlines 
 - **Courses:** manage course codes, credits and grades on a 4.0 scale.
 - **Material library:** local full-text storage, text/Markdown upload and note editing.
 - **Practice:** source-based fill-in-the-blank quizzes and flashcards, with self-checking.
-- **Assistant:** local keyword retrieval with document/section references and optional Cloudflare Workers AI chat.
+- **Assistant:** hybrid vector/keyword retrieval, source references and optional Cloudflare Workers AI chat.
 - **Full System AI Agent (v2):** 19 allowlisted tools cover task CRUD/status, date-based rescheduling, course/grade CRUD, schedule-aware study plans, material CRUD, quiz/flashcard generation, study time, navigation, theme and local backup. Every proposal is previewed, revalidated, and applied only after explicit approval.
 - **Workspace reasoning:** bounded records with stable IDs, deterministic GPA/time/summary reads, recent conversation context, accent-insensitive material retrieval, and persistent quiz/flashcard review history.
 - **Settings:** light/dark theme, JSON backup and restore, sample workspace, and session-only AI credentials.
@@ -27,6 +27,7 @@ Browser workspace
   ├── Deterministic facts (GPA, time, record lists), source retrieval
   └── Bounded context + current request + recent conversation
        → Vercel /api/agent → intent router / relevant tool subset
+       → BGE-M3 query embedding + local cosine/BM25 reference search
        → Cloudflare Workers AI Chat Completions
        → validated proposals → live preview → user approval
        → revalidation against current state → local workspace
@@ -74,7 +75,7 @@ Use Vercel's secret environment type and redeploy. Keep real credentials out of 
 - API request size limits, input validation, timeout, same-origin calls. Managed mode requires its access code.
 - HTML escapes user-controlled content, with restrictive CSP and privacy headers on Vercel.
 - Local storage is not encrypted, and data is scoped to a browser and origin. Do not enter highly sensitive material on shared devices.
-- No account synchronization, multi-user database, push notifications or PDF/DOCX parsing in this MVP. Paste extracted document text or use text/Markdown files. Retrieval is accent-insensitive lexical ranking, not vector embeddings. The assistant reads bounded records (up to 80 tasks, 40 courses/materials, 5 excerpts, 8 recent chat messages), while deterministic summaries and actions use local records. Large or ambiguous requests may need clarification. The context window and model quality remain finite.
+- No account synchronization, multi-user database, push notifications or PDF/DOCX parsing in this MVP. Paste extracted document text or use text/Markdown files. Offline retrieval uses accent-insensitive lexical ranking; configured AI sessions can use real multilingual embeddings. The assistant reads bounded records (up to 80 tasks, 40 courses/materials, 5 excerpts, 8 recent chat messages), while deterministic summaries and actions use local records. Large or ambiguous requests may need clarification. The context window and model quality remain finite.
 - Live model quality and tool support depend on the chosen provider/model. Test outputs before relying on them.
 
 ## Test coverage
@@ -99,14 +100,29 @@ The model may request clarifications. User approval, not model output, controls 
 
 The application is intended as a new project for the Cosmo Hacks build window. AI assistance was used in the development and testing process. The participant should inspect, understand, and accurately explain the code, verify all functionality, and disclose AI usage and any pre-existing material when submitting. The product does not train a new LLM; it integrates a hosted model with locally built academic workflows.
 
-## UniAgent 3.0 — source-grounded academic assistant
+## UniAgent 4.0 — hybrid academic retrieval
 
-The app ships **67 original bilingual-topic (Vietnamese explanations, English and Vietnamese keywords) study notes across 10 subjects** and **43 authored Vietnamese multiple-choice questions**. These are a small, curated knowledge base, not a fine-tuned LLM or a complete academic dataset. References link to NIST, Ethereum, OMG, MIT OCW, MDN, PostgreSQL, Python, OpenStax, Google, UK Government Analysis Function and an academic review of study techniques. Notes are original explanatory summaries; linked pages are further reading (not wholesale reproductions).
+The app ships **304 original bilingual-topic (Vietnamese explanations, English and Vietnamese keywords) study notes across 19 subjects** and **43 authored Vietnamese multiple-choice questions**. 237 notes were added to the original 67. The curated knowledge base links to 28 reference entries and is not a fine-tuned LLM or a complete academic dataset. References link to NIST, Ethereum, OMG, MIT OCW, MDN, PostgreSQL, Python, OpenStax, Google, UK Government Analysis Function and an academic review of study techniques. Notes are original explanatory summaries; linked pages are further reading (not wholesale reproductions).
 
 - Browse/filter/search the reference library without enabling AI. Reference notes remain independent of personal materials and are never written as personal course data.
-- Server-side retrieval ranks relevant notes using bilingual aliases, phrase matching, token rarity and thresholds; short explicitly referential follow-ups can inherit a prior topic. This is lexical RAG with bilingual expansion, not vector embeddings. Personal-notes retrieval uses title-aware BM25-style scoring and aliases to bridge English/Vietnamese.
+- Server-side retrieval ranks relevant notes using bilingual aliases, phrase matching, token rarity and thresholds; short explicitly referential follow-ups can inherit a prior topic. Online hybrid RAG combines BGE-M3 cosine similarity, body-text BM25 and lexical match; the offline library remains keyword-searchable. Personal-notes retrieval uses title-aware BM25-style candidate selection, then optional semantic reranking of up to five already selected excerpts.
 - AI receives bounded retrieved notes, selected personal excerpts, recent context and workspace facts. Citation IDs are resolved against actual retrieved records; clickable reference URLs are allowlisted by the bundled registry. Further reading is labelled separately from cited notes.
 - Simple broad-subject Vietnamese quiz/flashcard requests with explicit counts can use the authored bank rather than depend on model-generated phrasing. More specific or unsupported requests are sent to the configured model. Every workspace mutation remains a proposal requiring approval.
 - If the model is rate-limited, temporarily unavailable or has a network failure, relevant read-only knowledge questions can return the original reference notes, explicitly labelled as non-LLM output; no actions are fabricated.
 - Study materials accept TXT, Markdown, CSV, JSON, Python, JS, TS, HTML, CSS, SQL, Java, C/C++, PHP and Solidity text files up to 100 KB. Source text is only searched, **never executed**. Do not upload secrets, credentials or confidential records. No PDF/DOCX binary parser or cross-device sync is included.
 - Importing or adding a note updates retrievable context immediately; model weights do not change. No extra API key or database is required.
+
+
+### Semantic index
+
+- Model: [Cloudflare Workers AI BGE-M3](https://developers.cloudflare.com/workers-ai/models/bge-m3/), 1,024 dimensions. All 304 public study notes were embedded using the real model, then quantized per vector to signed int8. Cosine similarity runs over the bundled, hash-validated static index server-side. No external vector database or additional secrets are required.
+- Query and up to five bounded personal excerpts are embedded in one request. Personal content is not written to the index; exact workspace operations and unrelated requests do not need academic embedding retrieval. A timeout or invalid/quota-limited embedding response falls back to lexical retrieval.
+- The index builder is optional, not part of deployment: after editing the public corpus, securely provide the existing Cloudflare credentials to the shell and run `npm run index:rebuild`. This consumes provider quota. Review generated shards, remove obsolete files, run tests and build. Content-hash validation detects stale vectors.
+- **Development-set retrieval benchmark:** 40 paraphrased Vietnamese/English questions with target notes and six unrelated queries. All query vectors are actual BGE-M3 embeddings. The ranking was tuned on this set, so these are not independent test results or answer-accuracy measurements.
+
+| Target-note retrieval | Lexical only | Hybrid |
+|---|---:|---:|
+| Top 3 | 7/40 (17.5%) | 29/40 (72.5%) |
+| Top 8 | 10/40 (25%) | 35/40 (87.5%) |
+
+All six unrelated examples returned no hybrid hits. Five target notes remained outside the top eight; retrieval, citations, and model-generated answers are not guaranteed correct. Further-reading links may cover the general subject rather than every detail. This is retrieval-augmented generation, not weight training.
