@@ -37,7 +37,7 @@ try{
         assert.equal(await p.locator('body').evaluate(el=>el.classList.contains('theme-dark')),theme==='dark');
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,name+' '+theme+' '+v+' overflows');
         assert.equal(await p.locator('[data-view="'+v+'"]').getAttribute('aria-current'),'page');
-        if(viewport.width<=760&&v==='dashboard'){const content=await p.locator('.hero-content').boundingBox(),art=await p.locator('.hero-art').boundingBox();assert.ok(art.height>=150 && art.y>=content.y+content.height,'mobile hero artwork must not overlap CTA');}
+        if(viewport.width<=760&&v==='dashboard'){const content=await p.locator('.hero-content').boundingBox(),art=await p.locator('.hero-art').boundingBox();assert.ok(art.height>=150 && art.y>=content.y+content.height,'mobile hero artwork must not overlap CTA');const note=await p.locator('.sample-notice > span').boundingBox(),cta=await p.locator('.sample-notice .button').boundingBox();assert.ok(note.width>=210&&note.height<=50&&cta.y>=note.y+note.height-1,'mobile sample notice must remain readable and stack its action');}
         if(viewport.width<=760&&v==='calendar')assert.ok(await p.locator('.calendar-week').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile agenda must not scroll horizontally');
         if(v==='dashboard')assert.equal(await p.locator('#app .hero h2').count(),1);
         if(v==='tasks')assert.equal(await p.locator('.chip[aria-pressed=true]').count(),1);

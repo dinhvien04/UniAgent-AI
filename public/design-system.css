@@ -711,9 +711,10 @@ button:disabled {cursor:not-allowed;}
   .page-head p {font-size:14px;}
   #app[data-page="dashboard"] .page-head [data-action="new-task"] {display:inline-flex;}
   .page-head .button {min-height:44px;padding:10px 12px;}
-  .sample-notice {flex-wrap:wrap;gap:8px;padding:12px;}
-  .sample-notice > span {flex:1;min-width:0;}
-  .sample-notice .button {margin-left:26px;min-height:44px;}
+  .sample-notice {display:grid;grid-template-columns:18px minmax(0,1fr);gap:2px 8px;padding:12px;align-items:start;}
+  .sample-notice > .ui-icon {margin-top:3px;}
+  .sample-notice > span {min-width:0;}
+  .sample-notice .button {grid-column:2;justify-self:start;margin:0;min-height:44px;padding-left:0;white-space:normal;text-align:left;}
   .hero {display:flex;padding:20px;min-height:0;gap:12px;border-radius:16px;}
   .hero-content {max-width:100%;flex:0 0 auto;}
   .hero h2 {font-size:30px;}
