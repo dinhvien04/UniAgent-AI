@@ -2,9 +2,13 @@
 
 Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
 
-## 2026-12-26 — SEC-001, agent security hardening (review branch)
+## 2026-12-26 — AI-002, multi-turn retrieval and workspace reasoning (review branch)
 
-- Bound streamed API request and upstream JSON, preserve split UTF-8 in local HTTP, reject cross-site metadata, enforce schema and intent gates, add process-local rate/concurrency caps, bind normalized proposal to approval and add 17 regression tests. No release or live provider claim; see security audit.
+- Unified bounded topic resolution across browser, lexical and semantic paths; explicit subject changes no longer inherit old evidence, generic unresolved follow-ups ask for clarification, and recognized workspace date follow-ups use fresh counts, task lists and recorded time. Added 17 regressions and desktop/mobile browser chat scenarios; no change to authorization, approval or index. See MULTITURN_EVALUATION.md.
+
+## 2026-12-26 — SEC-001, agent security hardening (merged PR #4)
+
+- Bound streamed API request and upstream JSON, preserve split UTF-8 in local HTTP, reject cross-site metadata, enforce schema and intent gates, add process-local rate/concurrency caps, bind normalized proposal to approval and add 17 regression tests. Merged at 5831255; no independent live provider claim; see security audit.
 
 ## 2026-12-26 — AI-001, independent retrieval benchmark
 

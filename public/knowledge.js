@@ -1,4 +1,5 @@
 import {KNOWLEDGE,REFERENCES,CATEGORIES,KNOWLEDGE_VERSION} from './knowledge-data.js';
+import {resolveTopic} from './conversation.js';
 export {KNOWLEDGE,REFERENCES,CATEGORIES,KNOWLEDGE_VERSION};
 const normalize=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').replace(/[đĐ]/g,'d').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const stop=new Set('tao toi minh may ban hay giai thich cho biet ve la gi nao the nao nhu the co cac nhung cua trong mot va voi tiet hon them bao nhieu vi sao tai sao khac gi explain what how why give tell me about a an the and or of in with for from to do does is are it my your please difference between compare definition meaning example example examples vi du'.split(' '));
@@ -43,13 +44,8 @@ function direct(query){
  }).filter(x=>x.eligible).sort((a,b)=>b.score-a.score||a.k.id.localeCompare(b.k.id));
 }
 export function searchKnowledge(query,{limit=5,history=[]}={}){
- const q=String(query??'').slice(0,3000);
- let rows=direct(q);
- // Only inherit topic for a short explicit follow-up; unrelated new questions never inherit.
- if(!rows.length&&q.length<=140&&/\b(vi du|cho vi du|noi ro|giai thich them|tom tat lai|noi them|cai do|no hoat dong|example|explain further|tell me more|how does it work|summarize that)\b/.test(normalize(q))){
-  const prev=[...history].reverse().find(h=>h.role==='user'&&typeof h.text==='string');
-  if(prev)rows=direct(prev.text.slice(0,1000));
- }
+ const {query:q}=resolveTopic(query,history);
+ const rows=direct(q);
  if(!rows.length)return [];
  // Broad category matches are useful only when there isn't a specific term.
  const threshold=rows[0].score>=10?Math.max(7,rows[0].score*0.42):3;

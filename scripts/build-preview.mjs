@@ -8,7 +8,7 @@ const out=resolve(process.argv[2]||'UniAgent-Folio-preview.html');
 const read=name=>readFile(resolve(root,name),'utf8');
 const displayFont=await readFile(resolve(root,'fonts/Lora-Regular.ttf'));
 const data=(type,value)=>'data:'+type+';base64,'+Buffer.from(value).toString('base64');
-const modules=['i18n.js','ui.js','core.js','knowledge-extra.js','knowledge-data.js','knowledge.js','workspace-agent.js','app.js'];
+const modules=['i18n.js','ui.js','core.js','conversation.js','knowledge-extra.js','knowledge-data.js','knowledge.js','workspace-agent.js','app.js'];
 const imports={};
 for (const name of modules){
  let js=await read(name);

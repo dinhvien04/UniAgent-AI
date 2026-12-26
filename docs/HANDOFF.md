@@ -1,6 +1,19 @@
 # Contributor handoff — UniAgent AI
 
-## Current checkpoint — SEC-001 (agent security and validation)
+## Current checkpoint — AI-002 (multi-turn retrieval and workspace reasoning)
+
+**Date:** 2026-12-26 · **Status:** IMPLEMENTED; awaiting exact work-branch/PR CI and independent Tech Lead review. **Branch:** `work/AI-002-multiturn-reasoning`. **Base main:** `5831255f6141fcec1e1de235ae65065b8b015173` (SEC-001 merged via [PR #4](https://github.com/dinhvien04/UniAgent-AI/pull/4)). Owner explicitly selected AI-002. Do not merge or deploy; release is Tech Lead's decision.
+
+- Verified exact base [Handoff CI PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51900397952), [UI browser CI PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51900398064) and [Vercel commit status success](https://vercel.com/dinhvien04s-projects/uniagent-ai/DB8gSBMQT8WA8YARq2xRTSmn7EX4); branch SEC-001 checks also passed (Handoff 51900214000, browser 51900214054). Re-ran base 179/179 tests and build via handoff on a clean checkout. SEC-001 is already merged; no reimplementation or new production smoke was performed.
+- Root cause: disconnected browser/lexical/semantic heuristics, unconditional preceding-topic append to short browser prompts, substring-based follow-up detection, one-turn context loss, no deterministic date-only continuation. Added shared bounded topic resolution from contiguous user turns; named new topics never inherit old evidence, missing topic asks for clarification, no assistant text as retrieval authority; date-only read follow-ups use fresh date-scoped counts, task lists and recorded study time. API read-only focus is untrusted data, not a route or permission change.
+- Runtime: `public/conversation.js`, `public/knowledge.js`, `public/workspace-agent.js`, `public/app.js`, `lib/semantic.js`, `api/agent.js`; build/preview: `package.json`, `scripts/build-preview.mjs`; tests: `tests/multiturn.test.mjs`, `scripts/ui-smoke.mjs`. Docs: HANDOFF, TASKS, PROJECT_STATUS, ARCHITECTURE, CHANGELOG, SECURITY_AUDIT and [MULTITURN_EVALUATION.md](MULTITURN_EVALUATION.md).
+- Actual same-suite comparison using isolated base checkout: 3/17 passed and 14 failed on main; 17/17 passed on candidate. Full 196/196 tests, build, offline HTML generation and diff-check PASS (Node v24.24.0). Local browser execution failed because Chromium executable is absent behind wrapper; exact GitHub browser CI is required for the added desktop/mobile chat flows. No live provider call, no independent answer-accuracy claim.
+- Scope: 8-message bounded history, supported strict follow-up patterns, deterministic date scopes only. Keep SEC-001 tool routing, validation and approval; no UI redesign, corpus/index/storage/provider/dependency changes. AI-001 live evaluation remains blocked on authorized credentials. See evaluation report for reproduction, exact test commands and limitations.
+- Next: confirm pushed commit + all GitHub checks and PR, independent Tech Lead review/testing; do not auto-merge or deploy. Future backlog tasks require explicit scope.
+
+---
+
+## Historical implementation checkpoint — SEC-001 (agent security and validation)
 
 **Date:** 2026-12-26 · **Status:** IMPLEMENTED; awaiting branch CI/review and owner release approval. **Branch:** `work/SEC-001-agent-hardening`. **Base main:** `4470d6d7d56bbde423318d7ceb3e85dd76d38ddc` (AI-001 merged via PR #3); exact [Handoff CI PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51899714096) and [browser CI PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51899714126). Owner requested continuation; selected next P0 SEC-001 because real AI-001 embedding access remains blocked.
 

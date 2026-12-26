@@ -116,6 +116,28 @@ try{
     // In-app navigation keeps the configured session, unlike a page reload.
     if(drawer)await p.locator('#menu').click();await p.locator('[data-view="assistant"]').click();
     await p.locator('#prompt').fill('What is my GPA?');await p.locator('#chat-form button[type=submit]').click();await p.locator('.chat-message.assistant').nth(1).waitFor();assert.match(await p.locator('.chat-message.assistant').nth(1).textContent(),/GPA/i);
+    // AI-002: real local conversation, with no server inference or record mutation.
+    const ask=async prompt=>{
+      const replies=p.locator('.chat-message.assistant'),count=await replies.count();
+      await p.locator('#prompt').fill(prompt);await p.locator('#chat-form button[type=submit]').click();
+      await replies.nth(count).waitFor();return replies.nth(count).textContent();
+    };
+    const beforeChat=await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1'));
+    const expectedTomorrow=await p.evaluate(()=>{
+      const d=new Date();d.setDate(d.getDate()+1);
+      const day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+      const count=JSON.parse(localStorage.getItem('uniagent-workspace-v1')).tasks.filter(t=>!t.done&&t.date===day).length;
+      return {day,count};
+    });
+    await ask('How many tasks are due today?');
+    assert.ok((await ask('And tomorrow?')).includes(expectedTomorrow.count+' unfinished tasks due on '+expectedTomorrow.day));
+    assert.match(await ask('Explain overfitting'),/Overfitting & underfitting/i);
+    assert.match(await ask('Give an example'),/Overfitting & underfitting/i);
+    assert.match(await ask('Explain further'),/Overfitting & underfitting/i);
+    assert.match(await ask('Explain binary search'),/Binary search/i);
+    assert.equal(await p.locator('.action-card').count(),0,'read-only multi-turn conversation must not propose mutations');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1')),beforeChat);
+    console.log('PASS '+name+': AI-002 task date follow-up, chained retrieval, subject switch and no workspace mutation');
     // Mock only the server response: exercise real preview and approval logic without live keys/cost.
     await p.route('**/api/agent',async route=>{if(route.request().method()!=='POST')return route.continue();await route.fulfill({json:{reply:'Sample test proposal',actions:[{name:'create_task',title:'Browser approved task',courseId:'',date:new Date().toISOString().slice(0,10),priority:'medium',minutes:15}]}})});
     await view(p,'settings');await p.locator('#mode').selectOption('byok');await p.locator('#f-accountId').fill('0'.repeat(32));await p.locator('#f-token').fill('mock-test-token-not-a-secret');await p.locator('#ai-form button[type=submit]').click();

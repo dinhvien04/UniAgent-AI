@@ -152,10 +152,8 @@ function chatHistory(){
 async function sendChat(prompt){
  if(busy||typeof prompt!=='string'||!prompt.trim())return;
  const history=chatHistory();chat.push({role:'user',text:prompt});busy=true;render();
- // Follow-up questions use previous user turn for retrieval, but route only the latest intent.
- const prior=history.filter(m=>m.role==='user').at(-1)?.text||'';
- const retrievalQuery=prompt.length<90?prompt+' '+prior.slice(0,300):prompt;
- const ctx=workspaceContext(state,retrievalQuery,{today:today(),history,page:view,mode:sessionAI.mode});
+ // Shared context resolver selects relevant history without expanding tool permissions.
+ const ctx=workspaceContext(state,prompt,{today:today(),history,page:view,mode:sessionAI.mode});
  try{
   const exact=workspaceAnswer(prompt,state,ctx);
   if(exact){chat.push({role:'assistant',text:exact,sources:[],mode:'workspace'})}
