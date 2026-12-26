@@ -178,7 +178,7 @@ try{
     assert.ok(await dropped.locator('[data-action=apply-action]').isDisabled());
     // Mock only the server response: exercise real preview and approval logic without live keys/cost.
     let releaseResponse;const responseGate=new Promise(resolve=>{releaseResponse=resolve});
-    await p.route('**/api/agent',async route=>{if(route.request().method()!=='POST')return route.continue();await responseGate;await route.fulfill({json:{reply:'Sample test proposal <img src=x onerror=alert(1)>',actions:[{name:'create_task',title:'Browser approved task',courseId:'',date:new Date().toISOString().slice(0,10),priority:'medium',minutes:15}]}})});
+    await p.route('**/api/agent',async route=>{if(route.request().method()!=='POST')return route.continue();await responseGate;await route.fulfill({json:{mode:'ai',reply:'Sample test proposal <img src=x onerror=alert(1)>',actions:[{name:'create_task',title:'Browser approved task',courseId:'',date:new Date().toISOString().slice(0,10),priority:'medium',minutes:15}]}})});
     await view(p,'settings');await p.locator('#mode').selectOption('byok');await p.locator('#f-accountId').fill('0'.repeat(32));await p.locator('#f-token').fill('mock-test-token-not-a-secret');await p.locator('#ai-form button[type=submit]').click();
     if(drawer)await p.locator('#menu').click();await p.locator('[data-view="assistant"]').click();const prior=await taskCount();await p.locator('#prompt').fill('Create a task for revision');await p.locator('#chat-form button[type=submit]').click();await p.locator('.thinking').waitFor();
     await p.locator('#prompt').fill('Next draft while waiting');assert.ok(await p.locator('.chat-send').isDisabled());
@@ -200,6 +200,16 @@ try{
     await p.locator('#quick-task').click();await p.locator('#f-title').fill('Private normal workspace task');await submit(p);
     const normalSnapshot=await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1'));
     const goalSnapshot=await p.evaluate(()=>localStorage.getItem('uniagent-ui-weekly-goal-v1'));
+    // Public-mode UI contract: synthetic API only; real production is Tech Lead's live gate.
+    await p.unroute('**/api/agent');
+    let publicPosts=0;
+    await p.route('**/api/agent',async route=>{
+      if(route.request().method()==='GET')return route.fulfill({json:{public:{available:true},managed:true}});
+      const body=route.request().postDataJSON();assert.deepEqual(body.config,{mode:'public'});publicPosts++;
+      if(body.prompt==='Public quota test')return route.fulfill({status:429,json:{error:'Public AI quota reached. Please wait or try again after the daily reset.',code:'PUBLIC_QUOTA'}});
+      if(/binary search/i.test(body.prompt))return route.fulfill({json:{mode:'ai',reply:'Synthetic provider response for binary search [K1].',sources:[{key:'K1',title:'Binary search',reference:'Sample reference',url:'https://www.openstax.org/'}],actions:[],retrieval:{strategy:'hybrid'}}});
+      return route.fulfill({json:{mode:'workspace',inference:true,reply:'Review the proposed task.',actions:[{name:'create_task',title:'Demo revision',courseId:'',date:new Date().toISOString().slice(0,10),priority:'high',minutes:30}]}});
+    });
     await p.locator('a[href="?demo=1#dashboard"]').click();await p.locator('.demo-guide').waitFor();
     if(drawer){await p.locator('#menu').click();await p.locator('#drawer-language').selectOption('vi');await p.keyboard.press('Escape');assert.equal(await p.locator('html').getAttribute('lang'),'vi');}
     assert.equal(await p.locator('.focus-number').textContent(),'1');
@@ -234,13 +244,19 @@ try{
     const demoTasks=Number(await p.locator('#nav-count').textContent());
     await p.locator('[data-action=chat-starter][data-id="2"]').click();
     await p.locator('.chat-send').click();await p.locator('.chat-message.assistant').nth(1).waitFor();
-    assert.ok(await p.locator('.source-list .source-item').count()>0,'demo knowledge reply must include real sources');
+    assert.ok(await p.locator('.source-list .source-item').count()>0,'public demo reply must render returned synthetic sources');
     await p.locator('#prompt').fill(drawer?'Tạo công việc Demo revision ngày mai 30 phút ưu tiên cao':'Create a task called Demo revision tomorrow for 30 minutes priority high');
     await p.locator('.chat-send').click();await p.locator('.action-card[data-status=pending]').waitFor();
     assert.equal(Number(await p.locator('#nav-count').textContent()),demoTasks);
     await p.locator('.action-card [data-action=apply-action]').last().click();
     assert.ok(await p.locator('.action-card[data-status=applied]').isVisible());
     assert.equal(Number(await p.locator('#nav-count').textContent()),demoTasks+1);
+    assert.equal(publicPosts,2,'demo knowledge and task prompts must both reach the API');
+    assert.match(await p.locator('.chat-header .pill').textContent(),drawer?/AI đã kết nối/:/AI connected/);
+    await p.locator('#prompt').fill('Public quota test');await p.locator('.chat-send').click();
+    await p.locator('.chat-error').last().waitFor();assert.equal(publicPosts,3);
+    assert.match(await p.locator('.chat-header .pill').textContent(),drawer?/AI chưa khả dụng/:/AI unavailable/);
+    assert.equal(await p.locator('.action-card').count(),1,'quota failure must not create local proposals');
     await screenshot(p,name+'-demo-assistant');
     assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1')),normalSnapshot);
     assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-ui-weekly-goal-v1')),goalSnapshot);
@@ -249,7 +265,7 @@ try{
     assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1')),normalSnapshot);
     assert.equal(await p.locator('.weekly-goal progress').getAttribute('max'),'360');
     assert.equal(await p.locator('html').getAttribute('lang'),'en','demo language does not overwrite normal preference');
-    console.log('PASS '+name+': isolated guided demo, real goal, deadline plan, practice evidence, sources and approval');
+    console.log('PASS '+name+': isolated guided demo, real goal, deadline plan, practice evidence, synthetic public AI response and quota/approval UI');
     await ctx.close();console.log('PASS '+name+': 8 views × 2 themes × 2 languages, workflows, backup, empty state, reduced motion, navigation');
   }
   if(process.env.UI_PREVIEW_HTML){

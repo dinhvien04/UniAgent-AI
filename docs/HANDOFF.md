@@ -1,5 +1,9 @@
 # Contributor handoff — UniAgent AI
 
+## P0 — public AI default, code checkpoint (2026-12-26)
+
+Owner's updated rule: website and Guided Demo default to real Cloudflare public AI without access code; no automatic Local Mode or simulated replies. Public quota is shared/atomic and fail-closed; existing Managed/BYOK and explicit approval preserved. Development evidence and required Tech Lead rollout checks are in [WORKLOG-P0.md](WORKLOG-P0.md). This is a code/test checkpoint, **not live/deployment acceptance**. Tech Lead owns authorized production quota configuration, API smoke, integration and deployment confirmation; do not ask individual workstreams to sign in or share credentials.
+
 
 ## Latest production smoke — 2026-12-26
 

@@ -122,7 +122,7 @@ export function sanitizedContext(v){
  const history=boundedHistory(o.history);
  const dates=(v,n)=>list(v,n).map(d=>({date:valDate(d.date),minutes:num(d.minutes,0,480000),...(d.open!==undefined?{open:int(d.open,0,1000)}:{})})).filter(d=>d.date);
  const attempts=list(o.practice?.recent,30).filter(a=>['quiz','flashcard'].includes(a.kind)).map(a=>({kind:a.kind,question:text(a.question,350),source:text(a.source,120),correct:a.correct===true,date:iso(a.date),selected:text(a.selected,180),answer:text(a.answer,180)}));
- return {today:valDate(o.today)||dateKey(),page:Object.hasOwn(PAGES,o.page)?o.page:'assistant',mode:['local','managed','byok'].includes(o.mode)?o.mode:'local',theme:o.theme==='dark'?'dark':'light',summary,courses,tasks,materials,sources,calendar:dates(o.calendar,20),studyByDate:dates(o.studyByDate,30),practice:{recent:attempts,weakSources:list(o.practice?.weakSources,10).map(x=>({source:text(x.source,120),wrong:int(x.wrong,0,5000)??0}))},coverage:{courses:courses.length,tasks:tasks.length,materials:materials.length},history};
+ return {today:valDate(o.today)||dateKey(),page:Object.hasOwn(PAGES,o.page)?o.page:'assistant',mode:['local','public','managed','byok'].includes(o.mode)?o.mode:'local',theme:o.theme==='dark'?'dark':'light',summary,courses,tasks,materials,sources,calendar:dates(o.calendar,20),studyByDate:dates(o.studyByDate,30),practice:{recent:attempts,weakSources:list(o.practice?.weakSources,10).map(x=>({source:text(x.source,120),wrong:int(x.wrong,0,5000)??0}))},coverage:{courses:courses.length,tasks:tasks.length,materials:materials.length},history};
 }
 export const GROUPS={
  task:['create_task','edit_task','set_task_status','remove_task','reschedule_day'],

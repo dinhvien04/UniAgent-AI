@@ -12,7 +12,7 @@ A local-first academic workspace that helps students turn coursework, deadlines 
 - **Courses:** manage course codes, credits and grades on a 4.0 scale.
 - **Material library:** local full-text storage, text/Markdown upload and note editing.
 - **Practice:** source-based fill-in-the-blank quizzes and flashcards, with self-checking.
-- **Assistant:** hybrid vector/keyword retrieval, source references and optional Cloudflare Workers AI chat.
+- **Assistant:** hybrid vector/keyword retrieval, source references and limited public Cloudflare Workers AI chat.
 - **Full System AI Agent (v2):** 19 allowlisted tools cover task CRUD/status, date-based rescheduling, course/grade CRUD, schedule-aware study plans, material CRUD, quiz/flashcard generation, study time, navigation, theme and local backup. Every proposal is previewed, revalidated, and applied only after explicit approval.
 - **Workspace reasoning:** bounded records with stable IDs, deterministic GPA/time/summary reads, recent conversation context, accent-insensitive material retrieval, and persistent quiz/flashcard review history.
 - **Settings:** light/dark theme, JSON backup and restore, sample workspace, and session-only AI credentials.
@@ -49,29 +49,29 @@ Open http://localhost:3000. There is no dependency installation required. The lo
 
 ## Enable AI
 
-The application defaults to **local tools**, not a simulated LLM. The local planner uses deterministic study phases; text search retrieves relevant saved passages without generating answers.
+The hosted Assistant, including Guided Demo, defaults to **Public AI**, real Workers AI through the server. There is no token or access-code field for public users. The API returns a clear error rather than substituting a Local Mode answer when the provider or public quota is unavailable. Explicit **Local tools** remain available in Settings; the file-only offline review artifact uses Local tools by design.
 
-Option A (bring your own key): go to Settings & data, select **Use my Workers AI token** and enter your Cloudflare account ID, a least-privilege Workers AI token, and a tool-calling-compatible model ID. The token is held only in the browser page session and passed to the same-origin Vercel function when a request is made. The function calls Cloudflare only. Never use a global API key.
-
-Option B (managed workspace): set these server-side environment variables in Vercel. AI is not enabled in this mode unless all three access values are present.
-
-| Variable | Purpose |
+| Server environment variable | Purpose |
 |---|---|
-| `CF_ACCOUNT_ID` | Cloudflare account ID |
-| `CF_AI_TOKEN` | Workers AI API token |
-| `UNIAGENT_ACCESS_CODE` | High-entropy access code for the managed assistant |
-| `CF_AI_MODEL` | Optional model ID; default in `.env.example` |
+| `CF_ACCOUNT_ID`, `CF_AI_TOKEN` | Existing least-privilege Workers AI credentials |
+| `CF_AI_MODEL` | Optional configured model ID |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Shared atomic quota store; `KV_REST_API_URL` / `KV_REST_API_TOKEN` aliases supported |
+| `UNIAGENT_ACCESS_CODE` | Optional advanced Managed workspace access code |
+| `UNIAGENT_PUBLIC_AI` | Set to `0` to disable only public inference |
+| `UNIAGENT_PUBLIC_IP_MINUTE_CALLS`, `UNIAGENT_PUBLIC_IP_DAILY_CALLS`, `UNIAGENT_PUBLIC_DAILY_CALLS` | Default reservation budgets 8/minute per IP bucket, 24/day per IP bucket, 240/day globally |
 
-Use Vercel's secret environment type and redeploy. Keep real credentials out of GitHub, screenshots, demo video, and project descriptions. Share a managed access code privately with an evaluator if needed. AI requests may consume Cloudflare quota. Managed mode is opt-in, not enabled by default.
+The Tech Lead configures/verifies the shared Redis store and provider in the existing project. Public AI fails closed if any required configuration or the quota service is unavailable; a process-local counter alone is not a production quota. The Redis operation reserves up to two provider operations per simple turn or six per mixed-action turn, before inference, without refunds on ambiguous failures. The server uses Vercel's ingress IP identity (IPv6 /64), HMAC-pseudonymized, and stores only counters. The limits bound provider invocation volume, not a precise currency amount or the rest of the Cloudflare account's traffic; monitor provider consumption and hosting traffic separately.
+
+Advanced **Managed workspace AI** requires its access code. Optional **Use my Workers AI token** (BYOK) uses a user's own least-privilege token held in page-session memory only. Keep credentials in server-side authorized configuration; never commit or disclose tokens/codes. No secret quota or provider configuration values are sent to the public browser.
 
 ## Security and privacy
 
 - No external tracking scripts; no credentials in source.
-- Text content, tasks and grades stay in localStorage unless the user explicitly enables AI and makes a request requiring inference; bounded workspace summaries, relevant excerpts, and recent chat context are then sent to Cloudflare. Exact local queries and fully specified command proposals can use deterministic workspace logic without inference. Ambiguous or generative requests use the model.
+- Text content, tasks and grades stay in localStorage. Sending a message in an AI mode sends bounded workspace summaries, relevant excerpts, and recent chat context to Cloudflare. Public mode requires a successful Cloudflare response even when exact workspace calculations/proposals are authoritative; the exact result is labeled separately from generated prose. Explicit Local tools do not use inference.
 - Source text is treated as untrusted context. Tool names and arguments are validated against an allowlist.
 - AI tools cannot execute commands, access files outside the local workspace, change credentials, clear the workspace, import arbitrary data, or directly mutate workspace state. Individual task/course/material removal is allowed only when the user requests it and approves the exact preview. Stale proposals are rejected. Course removal unlinks related records.
 - Read-only intent requests omit tool definitions; action requests expose only relevant tools. Context, document text and previous messages are untrusted data. This router is intentionally conservative and can ask for clarification. Exact commands with explicit targets and values use deterministic proposal construction; no automatic action or fallback guessing.
-- Best-effort rate limit of 12 inference requests/minute per account per warm instance. It is not a persistent/distributed quota or authentication system.
+- Public mode uses atomic shared minute/day reservations plus per-instance concurrency limits. Managed/BYOK retain their existing account-level, process-local limiter. Neither is a Vercel-wide DDoS or billing cap.
 - API request size limits, input validation, timeout, same-origin calls. Managed mode requires its access code.
 - HTML escapes user-controlled content, with restrictive CSP and privacy headers on Vercel.
 - Local storage is not encrypted, and data is scoped to a browser and origin. Do not enter highly sensitive material on shared devices.

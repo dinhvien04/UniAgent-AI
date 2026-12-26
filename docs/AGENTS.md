@@ -13,6 +13,13 @@ The owner is the sole maintainer and has chosen direct commits to `main` by thre
 - Each workstream writes only its own `docs/WORKLOG-*.md`. Global handoff/task/status documents are owned by the coordinator, unless explicitly assigned; don't overwrite them concurrently. Check actual main and deployment status, not just a previous chat.
 - Vercel automatically deploys main. Confirm exact commit CI and READY deployment after the push. No need to independently redeploy or promote an older preview. If a deployment fails, repair the scoped change or report the blocker; do not revert other agents' commits.
 
+## Owner update — default connected AI and responsibilities (2026-12-26)
+
+- Natural-language Assistant requests on the website and Guided Demo default to limited public **real Cloudflare Workers AI**, using server-only Vercel credentials. Public users do not enter a token or access code. Keep explicit Managed (access code), BYOK and manually selected Local tools.
+- Never silently substitute Local Mode or fabricate a model answer after errors. Show provider/quota/unavailable failures plainly; any keyword-only retrieval degradation must be labeled and a successful real chat completion is still required. Keep exact system calculations, validated tool results and explicit approval/revalidation authoritative.
+- Public traffic must be bounded by a shared atomic quota, fail closed if unavailable, and never expose credentials. Do not disable safeguards to get a green demo.
+- Workstream agents develop scoped code, run available local regression/build tests, push non-conflicting tested changes directly to main without PRs, and record both executed and unexecuted checks in their own WORKLOG. Do not ask the owner to connect or log into Vercel/Cloudflare. The Tech Lead owns authorized live API verification, integration, actual deployment acceptance, and production repairs. A local pass or GitHub push is not a production acceptance result. This allocation supersedes any earlier instructions requiring every workstream to perform live/deployment checks or request provider access individually.
+
 ## Start or resume a task
 
 1. Fetch the latest `main` from GitHub. Do not rely on a prior chat or stale copy. Preserve any existing uncommitted work; never reset or overwrite it to synchronize.
