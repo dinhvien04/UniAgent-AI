@@ -535,6 +535,6 @@ html[lang=vi] .day-name{white-space:normal}
 
 
 /* Vietnamese needs room for stacked diacritics; avoid tight tracking on words. */
-html[lang=vi] .page-head h1{line-height:1.2;letter-spacing:-.5px}
-html[lang=vi] h2,html[lang=vi] .focus-main h2,html[lang=vi] .chat-intro h2{line-height:1.28;letter-spacing:0}
-html[lang=vi] .activity-total strong small{margin-inline-start:.12em}
+html[lang=vi] .page-head h1{line-height:1.2;letter-spacing:-.5px;text-wrap:balance}
+html[lang=vi] h2,html[lang=vi] .focus-main h2,html[lang=vi] .chat-intro h2{line-height:1.28;letter-spacing:0;text-wrap:balance}
+html[lang=vi] .activity-total strong small{margin-inline-start:.16em}
