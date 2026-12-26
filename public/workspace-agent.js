@@ -101,23 +101,31 @@ export const GROUPS={
 };
 const actionWords=/\b(tao|them|lap|len|dat|doi|sua|cap nhat|chinh|xoa|bo|huy|hoan thanh|danh dau|mo lai|hoc xong|lam xong|chuyen|doi lich|dich|ghi|luu|mo|bat|tat|xuat|generate|create|add|edit|update|delete|remove|complete|reopen|mark|move|reschedule|log|set|open|switch|export|make|schedule|build)\b/;
 const guideWords=/\b(explain|why|describe|define|compare|huong dan|cach (?:tao|them|xoa|sua|do|lam|mo|doi|ghi|xuat)|lam sao de|the nao|how (?:do|can|to)|what is|giai thich|dinh nghia|tai sao|vi sao|la gi|co nghia gi|phan biet)\b/;
+function priorClarification(history){
+ const user=history.at(-2),assistant=history.at(-1);
+ return user?.role==='user'&&assistant?.role==='assistant'&&/\?|\b(?:can them|cho biet|ngay nao|bao nhieu|which|when|clarif|please specify|need more)\b/.test(fold(assistant.text))?user:null;
+}
 export function routeIntent(prompt,history=[]){
- let q=fold(prompt).trim();
+ let q=fold(prompt).trim().replace(/[’‘]/g,"'");
+ // Negated or quoted/meta requests never authorize proposals, even if mixed with commands.
+ if(/^[“”"'‘’«»`]/.test(q)||/^(?:please\s+)?(?:translate|summarize|quote|analyse|analyze|classify|repeat|dich(?! (?:lich|task|bai tap|cong viec))|tom tat|trich dan|phan tich|phan loai|nhac lai)\b/.test(q))return {kind:'read',tools:[]};
+ if(/\b(?:no tools|without tools|only (?:answer|explain)|(?:do not|don't|never|dung|khong(?: (?:duoc|can|muon|nen))?)\s+(?:tao|them|lap|sua|doi|xoa|goi|luu|ghi|mo|bat|tat|xuat|create|add|edit|update|delete|remove|call|invoke|change|set|open|switch|export|generate|make|log|complete|reopen|mark|move|reschedule))\b/.test(q))return {kind:'read',tools:[]};
+ // Quoted titles/content may contain action words but must not broaden the tool set.
+ q=q.replace(/"[^"]*"|“[^”]*”|`[^`]*`/g,' ').replace(/(^|\s)'[^'\n]+'(?=\s|[.,!?;:]|$)/g,' ').trim();
+ const prior=priorClarification(history);
  // Vietnamese "tao" is often the pronoun, not the verb tạo. Require the
  // accented verb, or an imperative pattern when it is written without accents.
  const explicitTao=/\btạo\b/iu.test(prompt)||/^tao\s+(?:cho|1|mot|task|quiz|flashcard|ke hoach|mon|lich|tai lieu)/.test(q);
  if(!explicitTao)q=q.replace(/\btao\b/g,' toi ');
  if(guideWords.test(q))return {kind:'read',tools:[]};
- if(/\b(khong (?:tao|them|goi|can tao|sua|xoa)|no tools|without tools|only (?:answer|explain)|do not (?:create|call|change))\b/.test(q)&&!/^\s*(?:sua|doi|xoa|them|tao)\b/.test(q))return {kind:'read',tools:[]};
  if(/^(?:lam di|lam luon|tao di|tiep tuc|do it|go ahead|yes please|ok lam|dong y)\W*$/.test(q)){
-   const prev=[...history].reverse().find(h=>h.role==='user'&&h.text!==prompt);
+   const prev=prior;
    if(prev){const r=routeIntent(prev.text,[]);return r.tools.length?{kind:'action',tools:r.tools}:r}
  }
  if(!actionWords.test(q)){
-  const lastUser=[...history].reverse().find(h=>h.role==='user'),lastAssistant=[...history].reverse().find(h=>h.role==='assistant');
-  const clarifying=lastAssistant&&/\?|\b(?:can them|cho biet|ngay nao|bao nhieu|which|when|clarif|please specify|need more)\b/.test(fold(lastAssistant.text));
+  const lastUser=prior;
   const shortAnswer=q.length<=120&&(/\b(ngay mai|hom nay|ngay kia|tuan sau|tomorrow|today|mon|course|phut|gio|minutes|hours|tin chi|credits|cao|thap|high|medium|low)\b/.test(q)||/\d/.test(q));
-  if(lastUser&&clarifying&&shortAnswer&&!/\?/.test(q)&&!guideWords.test(q)){const r=routeIntent(lastUser.text,[]);if(r.tools.length)return r}
+  if(lastUser&&shortAnswer&&!/\?/.test(q)&&!guideWords.test(q)){const r=routeIntent(lastUser.text,[]);if(r.tools.length)return r}
   return {kind:'read',tools:[]};
  }
  const groups=[];
@@ -131,7 +139,7 @@ export function routeIntent(prompt,history=[]){
  if(!groups.length){
    // Pronouns can refer to the immediately preceding topic, but never expose
    // every mutation tool to a generic knowledge question.
-   const prev=[...history].reverse().find(h=>h.role==='user');
+   const prev=prior;
    if(prev&&/\b(no|do|cai do|mon do|viec do|bai do|them tiep|it|that)\b/.test(q)){const r=routeIntent(prev.text,[]);if(r.tools.length)return r}
    return {kind:'read',tools:[]};
  }
@@ -300,10 +308,11 @@ export function prepareAction(raw,state,today=dateKey()){
   case 'set_theme':detail='Switch to '+a.theme+' mode';signature=str([state.theme,a.theme]);break;
   case 'export_backup':detail='Download a JSON backup of the current local workspace';signature=str(a);break;
  }
- return {action:a,detail,signature,effect};
+ // Bind the exact normalized proposal as well as the relevant workspace snapshot.
+ return {action:a,detail,signature:str([a,signature]),effect};
 }
 export function applyWorkspaceAction(raw,state,expected,today=dateKey()){
- const p=prepareAction(raw,state,today);if(expected!==p.signature)throw Error('Workspace changed since this proposal. Ask the assistant to regenerate it.');
+ const p=prepareAction(raw,state,today);if(expected!==p.signature)throw Error('Workspace or proposal changed since preview. Ask the assistant to regenerate it.');
  const a=p.action,s=structuredClone(state),task=()=>pick(s.tasks,a.taskId),course=()=>pick(s.courses,a.courseId),doc=()=>pick(s.docs,a.materialId);
  const patch=keys=>only(a,keys);let navigate=null,exportBackup=false,resetQuiz=false,resetFlash=false;
  switch(a.name){

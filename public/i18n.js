@@ -335,6 +335,7 @@ const VI = Object.freeze({
   "No free study capacity within the given daily budget. Increase minutes or reschedule existing tasks.": "Không còn thời gian học trong giới hạn mỗi ngày. Tăng số phút hoặc sắp xếp lại công việc.",
   "Not enough source text to create this practice set.": "Không đủ nội dung tài liệu để tạo bài luyện.",
   "Workspace changed since this proposal. Ask the assistant to regenerate it.": "Dữ liệu đã thay đổi kể từ lúc đề xuất. Hãy yêu cầu trợ lý tạo lại.",
+  "Workspace or proposal changed since preview. Ask the assistant to regenerate it.": "Dữ liệu hoặc nội dung đề xuất đã thay đổi kể từ lúc xem trước. Hãy yêu cầu trợ lý tạo lại.",
   "AI request failed.": "Yêu cầu AI thất bại.",
   "AI connection error: ": "Lỗi kết nối AI: ",
   " Your workspace is unchanged. You can switch to local mode in Settings.": " Dữ liệu học tập không thay đổi. Bạn có thể chuyển về chế độ cục bộ trong Cài đặt.",
