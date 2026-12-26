@@ -126,3 +126,12 @@ The app ships **304 original bilingual-topic (Vietnamese explanations, English a
 | Top 8 | 10/40 (25%) | 35/40 (87.5%) |
 
 All six unrelated examples returned no hybrid hits. Five target notes remained outside the top eight; retrieval, citations, and model-generated answers are not guaranteed correct. Further-reading links may cover the general subject rather than every detail. This is retrieval-augmented generation, not weight training.
+
+
+## Contributor handoff and automated verification
+
+New contributors and AI-assisted sessions start with [AGENTS.md](AGENTS.md), then read [HANDOFF.md](HANDOFF.md), [TASKS.md](TASKS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [CHANGELOG.md](CHANGELOG.md). Fetch the latest source and identify any active work branch before starting.
+
+Run `npm run handoff` (Node.js 22+) for a fresh Markdown snapshot with the exact Git ref/SHA if available, public model/index/corpus metadata, test counts and build outcome. It returns a nonzero exit on failed verification. No provider credentials are needed.
+
+The [Handoff CI workflow](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/handoff.yml) generates the same report for main/work-branch pushes, pull requests and manual runs, publishing a job summary and a temporary downloadable artifact. It does not alter Git branches or deploy anything. Verify the run matches your commit. Contributors still record scope, unfinished work, relevant decisions, and next steps in HANDOFF.md; an unpushed edit cannot be recovered automatically. Use work branches for unfinished changes, and verify Vercel separately after a reviewed production release. Do not put credentials or private data in a public handoff.

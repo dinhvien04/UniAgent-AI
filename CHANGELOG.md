@@ -1,0 +1,19 @@
+# Project changelog
+
+Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
+
+## 2026-12-26 — OPS-001, repository handoff
+
+- Added shared contributor instructions, project status, architecture, task queue and handoff checkpoint.
+- Added dependency-free `npm run handoff` to report actual Git state, public AI metadata and test/build results, plus a GitHub Actions job summary and downloadable report.
+- App, knowledge corpus, provider configuration and existing workspace functions remain unchanged.
+
+## UniAgent 4.0 — 2026-12-26
+
+- Base `3dbf645`: Hybrid multilingual academic RAG, 304 notes, bundled BGE-M3 vectors and 19 categories.
+- Original 132-test baseline and production deployment verified on 2026-12-26. This is historical, not a claim for future commits.
+
+## UniAgent 3.0 — 2026-12-25
+
+- `bbdb3ef`: bilingual knowledge retrieval, curated practice and source-grounded assistant.
+- `ed7911f`: clarified null hypothesis terminology and added regression coverage.
