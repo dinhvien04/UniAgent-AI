@@ -2,6 +2,11 @@
 
 Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
 
+## 2026-12-26 — UI-001, Orbital Workspace
+
+- Redesigned the eight workspace views with shared design tokens, responsive dark/light shell, 3D dashboard motif and flashcard flip. Added local original WebP artwork, keyboard/reduced-motion improvements, optional browser smoke tool and UI contract tests. No agent, corpus or provider changes.
+- Added `docs/UI_UX_GUIDELINES.md` as the UI source-of-truth guide, with Figma reference and browser test workflow.
+
 ## 2026-12-26 — OPS-002, documentation organization
 
 - Moved the six full handoff documents under docs/, keeping only a short root AGENTS.md entry point. Updated README, automated report links and validation tests. App behavior and workflow triggers are unchanged.

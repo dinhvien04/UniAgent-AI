@@ -1,0 +1,27 @@
+// Original, dependency-free interface glyphs. All icon names and path data
+// are static; untrusted workspace/model content never enters SVG markup.
+const paths = Object.freeze({
+  overview:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="11" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="18" width="7" height="3" rx="1.5"/>',
+  spark:'<path d="M12 2.5 14.7 9.3 21.5 12 14.7 14.7 12 21.5 9.3 14.7 2.5 12 9.3 9.3Z"/><path d="M19 2v4M17 4h4"/>',
+  tasks:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 12 2 2 4-4M15 8h3M15 16h3"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 18h2"/>',
+  courses:'<path d="m2 9 10-5 10 5-10 5zM6 11v6c3 2 9 2 12 0v-6M22 9v7"/>',
+  library:'<path d="M4 4h5a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H4zM20 4h-5a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h4z"/>',
+  review:'<rect x="6" y="4" width="14" height="14" rx="3"/><path d="M17 22H6a4 4 0 0 1-4-4V8M13 8l1.3 3.7L18 13l-3.7 1.3L13 18l-1.3-3.7L8 13l3.7-1.3z"/>',
+  settings:'<path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m10 3-.8 2.1-2 .8-2.1-.9-2 3.5 1.8 1.4v2.2L3.1 14l2 3.5 2.1-.9 2 .8L10 20h4l.8-2.1 2-.8 2.1.9 2-3.5-1.8-1.4v-2.2l1.8-1.4-2-3.5-2.1.9-2-.8L14 3z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
+  moon:'<path d="M20.6 15.2A9 9 0 0 1 8.8 3.4 9 9 0 1 0 20.6 15.2Z"/>',
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+  check:'<path d="m5 12 4 4L19 6"/>',
+  progress:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/>',
+  trend:'<path d="m3 17 6-6 4 4 8-8M15 7h6v6"/>',
+  credits:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>'
+});
+export function icon(name) {
+  if (!Object.hasOwn(paths, name)) return '';
+  return '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+paths[name]+'</svg>';
+}
+export const metricIcons=Object.freeze({'▤':'courses','✓':'check','◉':'progress','↗':'trend','◇':'credits'});

@@ -3,7 +3,7 @@
 The full contributor and AI-agent instructions are in [docs/AGENTS.md](docs/AGENTS.md).
 Read that file and the [handoff](docs/HANDOFF.md), [task queue](docs/TASKS.md),
 [project status](docs/PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md),
-and [changelog](docs/CHANGELOG.md) before changing code.
+[changelog](docs/CHANGELOG.md), and [UI/UX standards](docs/UI_UX_GUIDELINES.md) before changing code.
 
 Verify the latest GitHub commit and its Handoff CI run. Only work on the
 authorized task, preserve existing features and other contributors' work,

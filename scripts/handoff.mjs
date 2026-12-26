@@ -8,7 +8,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const requiredDocs = Object.freeze([
   'AGENTS.md', 'docs/AGENTS.md', 'docs/HANDOFF.md', 'docs/TASKS.md',
-  'docs/PROJECT_STATUS.md', 'docs/ARCHITECTURE.md', 'docs/CHANGELOG.md'
+  'docs/PROJECT_STATUS.md', 'docs/ARCHITECTURE.md', 'docs/CHANGELOG.md', 'docs/UI_UX_GUIDELINES.md'
 ]);
 const REPORT_TIMEOUT = 120_000;
 const publicRef = value => typeof value === 'string' &&

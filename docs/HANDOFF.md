@@ -1,39 +1,33 @@
 # Contributor handoff — UniAgent AI
 
 **Last checkpoint:** 2026-12-26  
-**Task:** OPS-002 — organize handoff documents under `docs/`  
-**Status:** DONE for the documentation relocation and local verification; verify the latest CI run and production deployment separately.  
-**Base commit:** `34e4682d4fbe5f3a1b2c6ec55172662bbe3916d2`  
-**Work branch:** `main`; no unfinished feature branch is recorded. Confirm current GitHub refs before continuing.
+**Task:** UI-001 — Orbital Workspace redesign  
+**Status:** IMPLEMENTED; local unit/contract tests and build pass. Browser CI and Vercel release verification pending.  
+**Base commit:** `150f6f35accaf5e239225cebb6deb10b46254ef5`  
+**Work branch:** `work/UI-001-orbital-workspace`; confirm current refs and branch evidence before continuing.
 
 ## Progress
 
-- Moved full contributor instructions, task queue, status, checkpoint, architecture and changelog into `docs/`.
-- Kept root `AGENTS.md` as a short entry point for automatic agent discovery; root README remains the main project landing page.
-- Updated links, auto-generated report required paths and regression checks without changing app functionality, provider configuration, or CI triggers.
+- Redesigned shared app shell and all eight screens (dashboard, AI assistant, tasks, study planner, courses, study materials, practice, settings) using shared light/dark tokens and responsive layouts.
+- Added original generated 480×480 WebP orbital artwork (25,398 bytes), local glyphs, layered CSS 3D dashboard hero, animated 3D flashcard with explicit accessible states, mobile drawer and reduced-motion support.
+- Created editable Figma dashboard/token board and MagicPath dashboard wireframe. The implementation is original CSS/JavaScript, not a complete exported Figma app. Added permanent UI standard in `docs/UI_UX_GUIDELINES.md`.
+- Agent logic, corpus/vector index, storage key/schema, server API, credentials, and production CSP retained. Local server now serves WebP. No new runtime dependency.
 
 ## Changed files
 
-`AGENTS.md`, `docs/AGENTS.md`, `docs/HANDOFF.md`, `docs/TASKS.md`,
-`docs/PROJECT_STATUS.md`, `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md`, `README.md`,
-`scripts/handoff.mjs`, `tests/handoff.test.mjs`. The five former root-level
-handoff documents were moved, not discarded.
+`public/index.html`, `public/app.js`, `public/ui.js`, `public/design-system.css`, `public/assets/orbital-core.webp`, `server.mjs`, `package.json`, `scripts/ui-smoke.mjs`, `tests/ui-contract.test.mjs`, `.github/workflows/ui.yml`, `scripts/handoff.mjs`, `tests/handoff.test.mjs`, `README.md`, `AGENTS.md`, `docs/AGENTS.md`, `docs/UI_UX_GUIDELINES.md`, `docs/HANDOFF.md`, `docs/TASKS.md`, `docs/PROJECT_STATUS.md`, `docs/CHANGELOG.md`.
 
 ## Verification
 
-- Local relocation checks: 138/138 tests, build and required-document checks. Inspect the [Handoff CI run](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/handoff.yml) for the exact current commit and verify Vercel separately.
-- Previous OPS-001 implementation `c3cb7cb36b7090aa1f02c2cd2a7e7a3ce52282f5`: [Handoff CI #1](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51870466093) succeeded; Vercel production READY and GET /api/agent HTTP 200. [CI #2](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51870597874) also passed for the subsequent docs checkpoint `34e4682`. This evidence is historical and specific to these commits.
-- Automated provider tests use mocks and do not establish live inference quality.
+- Local: `npm test` 143/143 PASS (138 existing + 5 UI contracts), `npm run build` PASS, `npm run handoff` PASS; local files match the starting repository snapshot but no local Git checkout was available.
+- Local Chromium launch failed because its executable was absent in this environment; no rendered local result claimed. Added an isolated Playwright CI workflow using sample data only. Inspect [UI browser smoke](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/ui.yml) and [Handoff CI](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/handoff.yml) for the exact work/release commit, fix failures, and verify production independently.
+- Automated provider tests use mocks; live LLM quality is not established by redesign testing.
 
-## Open items / blockers
+## Open items / next action
 
-- No unfinished feature branch is recorded. Confirm current refs and newer checkpoints.
-- The automated report does not infer unpublished changes or decisions. Contributors must record and push safe checkpoints.
-- RAG evaluation and security improvements remain backlog; this task does not start them.
-
-## Next action
-
-Read `docs/AGENTS.md`, `docs/TASKS.md` and the current CI report. Await the next project-owner task (suggest AI-001 or SEC-001).
+1. Verify browser CI and Vercel preview at the work branch SHA; smoke test responsive layouts, then promote tested revision to main only if green. Verify production deploy and public routes. Record only actual evidence.
+2. Future UI changes must read the UI guide; keep 3D purposeful and fast.
+3. AI-001, SEC-001 and remaining backlog remain out of scope.
 
 ## Checkpoint template
 

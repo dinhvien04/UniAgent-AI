@@ -79,7 +79,7 @@ test('handoff report includes evidence, distinguishes tests from deployment and 
   assert.doesNotMatch(report,/secret-should-never-print|private-access-code/);
   assert.equal(isSuccessful(snapshot),true);
   assert.deepEqual(requiredDocs,['AGENTS.md','docs/AGENTS.md','docs/HANDOFF.md','docs/TASKS.md',
-    'docs/PROJECT_STATUS.md','docs/ARCHITECTURE.md','docs/CHANGELOG.md']);
+    'docs/PROJECT_STATUS.md','docs/ARCHITECTURE.md','docs/CHANGELOG.md','docs/UI_UX_GUIDELINES.md']);
   assert.ok(report.includes('/blob/'+'a'.repeat(40)+'/docs/AGENTS.md'));
   const failed = {...snapshot,missingDocs:['docs/HANDOFF.md']};
   assert.equal(isSuccessful(failed),false);
