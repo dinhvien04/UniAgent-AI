@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../public/',import.meta.url));
 const out=resolve(process.argv[2]||'UniAgent-Folio-preview.html');
 const read=name=>readFile(resolve(root,name),'utf8');
+const displayFont=await readFile(resolve(root,'fonts/Lora-Regular.ttf'));
 const data=(type,value)=>'data:'+type+';base64,'+Buffer.from(value).toString('base64');
 const modules=['i18n.js','ui.js','core.js','knowledge-extra.js','knowledge-data.js','knowledge.js','workspace-agent.js','app.js'];
 const imports={};
@@ -25,7 +26,7 @@ for (const name of modules){
 let html=await read('index.html');
 html=html.replace('<link rel="icon" href="/favicon.svg" type="image/svg+xml">','<link rel="icon" href="'+data('image/svg+xml',await read('favicon.svg'))+'">')
  .replace('<link rel="stylesheet" href="/styles.css">','<style>'+await read('styles.css')+'</style>')
- .replace('<link rel="stylesheet" href="/design-system.css">','<style>'+await read('design-system.css')+'\n.offline-preview-note{background:var(--feature);color:var(--feature-text);font-size:12px;text-align:center;padding:8px 14px}.offline-preview-note strong{color:var(--accent)}</style>')
+ .replace('<link rel="stylesheet" href="/design-system.css">','<style>'+(await read('design-system.css')).replace('/fonts/Lora-Regular.ttf','data:font/ttf;base64,'+displayFont.toString('base64'))+'\n.offline-preview-note{background:var(--feature);color:var(--feature-text);font-size:12px;text-align:center;padding:8px 14px}.offline-preview-note strong{color:var(--accent)}</style>')
  .replace('<script type="module" src="/app.js"></script>','<script type="importmap">'+JSON.stringify({imports})+'</script><script type="module">import "@folio/app.js";</script>')
  .replace('<div class="shell">','<div class="offline-preview-note" role="note"><strong>Offline preview</strong> · Sample workspace · Provider connections disabled · Open the live preview for connected AI.</div><div class="shell">')
  .replace('<title>UniAgent AI — Your academic workspace</title>','<title>UniAgent AI — Folio offline preview</title>');

@@ -31,6 +31,16 @@ try{
     const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
     await view(p,'dashboard');
     await p.locator('.focus-panel').waitFor();
+    const fontEvidence=await p.evaluate(async()=>{
+      const nfc='Cần, sắp, Nguyễn, Đặng, ẵ, ậ, ộ, ỡ, ự';
+      const nfd=nfc.normalize('NFD');
+      const faces=await document.fonts.load('400 32px Lora',nfc+nfd);
+      await document.fonts.ready;
+      const c=document.createElement('canvas').getContext('2d');c.font='400 32px Lora';
+      return {loaded:faces.some(f=>f.family==='Lora'&&f.status==='loaded'),heading:getComputedStyle(document.querySelector('#app h1')).fontFamily,delta:Math.abs(c.measureText(nfc).width-c.measureText(nfd).width)};
+    });
+    assert.ok(fontEvidence.loaded&&fontEvidence.heading.includes('Lora'),name+' must render bundled Lora, not platform fallback');
+    assert.ok(fontEvidence.delta<1,name+' composed/decomposed Vietnamese shaping mismatch: '+fontEvidence.delta);
     for(const language of ['en','vi']){
       await view(p,'settings');
       await p.locator('#settings-language').selectOption(language);
@@ -43,7 +53,10 @@ try{
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,name+' '+theme+' '+v+' overflows');
         assert.equal(await p.locator('[data-view="'+v+'"]').getAttribute('aria-current'),'page');
         assert.equal(await p.locator('html').getAttribute('lang'),language);
-        if(language==='vi')assert.equal(await p.locator('#app h1').textContent(),headingsVi[v]);
+        if(language==='vi'){
+          assert.equal(await p.locator('#app h1').textContent(),headingsVi[v]);
+          assert.ok(await p.locator('#app h1').evaluate(el=>getComputedStyle(el).fontFamily.includes('Lora')));
+        }
         if(viewport.width<=760&&v==='dashboard'){const main=await p.locator('.focus-main').boundingBox(),actions=await p.locator('.focus-actions').boundingBox();assert.ok(actions.y>=main.y+main.height,'mobile focus actions must not overlap study count');const note=await p.locator('.sample-notice > span').boundingBox(),cta=await p.locator('.sample-notice .button').boundingBox();assert.ok(note.width>=210&&note.height<=(language==='vi'?70:50)&&cta.y>=note.y+note.height-1,'mobile sample notice must remain readable and stack its action');}
         if(viewport.width<=760&&v==='calendar')assert.ok(await p.locator('.calendar-week').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile agenda must not scroll horizontally');
         if(v==='dashboard'){assert.equal(await p.locator('#app .focus-main h2').count(),1);assert.equal(await p.locator('.focus-number').textContent(),'1');assert.equal(await p.locator('.orbital-illustration').count(),0);}
@@ -121,6 +134,7 @@ try{
     p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url())});
     await p.goto(pathToFileURL(process.env.UI_PREVIEW_HTML).href);
     await p.locator('.focus-panel').waitFor();
+    assert.ok(await p.evaluate(async()=> (await document.fonts.load('400 32px Lora','cần sắp Tiếng Việt')).some(f=>f.family==='Lora'&&f.status==='loaded')),'offline artifact must embed the font');
     for(const v of pages){await p.locator('[data-view="'+v+'"]').click();await p.locator('#app[data-page="'+v+'"]').waitFor();assert.equal(await p.locator('#app h1').count(),1);}
     assert.equal(await p.locator('#mode option[value=byok]').isDisabled(),true);
     await p.locator('#theme').click();assert.equal(await p.locator('body').evaluate(e=>e.classList.contains('theme-dark')),true);
@@ -129,5 +143,5 @@ try{
     assert.deepEqual(network,[],'offline preview must not make automatic HTTP requests');
     await ctx.close();console.log('PASS offline review HTML: eight routes, theme and local task creation; no HTTP requests');
   }
-  assert.deepEqual(errors,[]);console.log('PASS browser: 160 view/theme/language combinations; 2 workflow suites; no JS errors');
+  assert.deepEqual(errors,[]);console.log('PASS browser: 160 view/theme/language combinations; 2 workflow suites; loaded Lora + NFC/NFD shaping; no JS errors');
 }finally{await browser?.close();child?.kill()}
