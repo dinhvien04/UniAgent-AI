@@ -39,3 +39,40 @@ Owner-authorized UI workstream · Folio 2.0 · UI-007 · 2026-12-26 (Asia/Saigon
 - Mocked provider replies test frontend handling only; no live paid provider inference or RAG changes, and no credentials used. Browser tests operate on isolated sample data.
 - Verify current main SHA / exact Actions checks / Vercel production before marking release; live UI audit on actual production. Real Safari/iOS, Windows Chrome Vietnamese rendering and assistive technology review remain recommended; automated Chromium is not proof of full WCAG conformance.
 - Coordinator retains ownership of global HANDOFF, DESIGN, status/task and CI configuration. This role log is the UI-specific handoff.
+
+---
+
+# UI-008 — Cosmo Hacks learning cockpit and guided demo
+
+Date: 2026-12-26 (Asia/Bangkok). UI scope; owner-authorized direct main. Started from `70ce6fbbff5b1a7d2de0cd3a0226f023fbc92d7c` (exact Handoff run 51956342975 and Chromium run 51956342833 PASS); rebased scoped files on `5d23455f1e1fb3457cc83fc19554e4ce69e23a7b` (new sprint ownership docs/P0 worklog only). No PR, no backend, RAG, provider, agent algorithm, schema/version, shared build or DESIGN changes.
+
+## UI deliverables
+
+- Dashboard: recorded 7-day activity, previous-window comparison and active days; user-set rolling 7-day time target with progress; upcoming 7-day workload calculated only from dated unfinished tasks; original due/overdue, deadlines, grades and course task progress retained. No invented metrics. Goal is a separate device UI preference (not backup/student data); demo goal 300 min is explicitly sample and session-only.
+- Planner: selected-week scheduled/completed counts and unfinished minutes; next scheduled task prefills the existing planner's topic/course/deadline/duration. Preview shows existing unfinished minutes per date, then explicit approval; existing tasks are not moved. Local deterministic plan, not an AI-optimized or automatically conflict-free schedule.
+- Practice: recorded quiz correctness separate from flashcard self-rating, latest missed/self-rated-review per exact kind/source/question. No attempts = no accuracy score. Material-specific practice opens the existing replacement-confirmed generator only when its source title uniquely identifies a current material. No mastery claim or new scheduling algorithm.
+- Assistant: real source counts, separate cited/returned vs further-reading lists, proposal count and pending confirmation, existing explicit validation and approve/dismiss retained. Demo starter questions use actual local knowledge retrieval and deterministic proposal contracts; no fabricated citations or approval.
+- Guided demo URL `?demo=1#dashboard`: a separate in-memory sampleState, generated local practice from the sample notes (no pre-seeded practice outcomes), four-step guide (overview, planner, practice, assistant), sample label and exit on each route. No automatic provider inference, no access code, no writes to the normal workspace, language preference or goal, and no personal backup import in demo. Reload resets demo; normal functions/backup/import/AI connections remain. Existing first-run sample workspace explicitly marked on every route.
+- Bilingual labels, bundled Lora, native progress semantics, keyboard focus, existing reduced-motion/3D flashcard behavior, responsive layouts. Source/title inputs escaped; no remote assets/dependencies.
+
+## Adaptive Learning integration contract
+
+Updated sprint WORKSTREAMS establishes that the independent AI workstream owns adaptive algorithms, spaced repetition and progress models. At both read baselines there is no dedicated adaptive module on main. UI deliberately uses read-only aggregates in `public/ui.js`: `studyWindow(state,dates)` and `reviewEvidence(state.practiceHistory)` for presentation, with no inferred mastery or scheduling. Existing `practiceHistory` entries {kind, question, source, selected, answer, correct, date} are the factual fallback; distinguish `quiz` outcomes from self-rated `flashcard` ratings. When an adaptive module lands, coordinate its exported read-only summary/recommendation contract (stable record/source IDs, reason/evidence, due date; no values if evidence unavailable) and reuse its real output instead of duplicating its ranking, priority or interval algorithm. Shared storage schema and API remain coordinator/AI-owned. Any suggested mutation must keep preview/explicit approval/revalidation. Do not claim full adaptive/spaced-repetition integration before that contract exists.
+
+## Verification
+
+- Scope: `public/app.js`, `public/design-system.css`, `public/i18n.js`, `public/ui.js`, `scripts/ui-smoke.mjs`, `tests/ui-study-cycle.test.mjs`, this worklog. No other role paths.
+- Local tests: 261/261 PASS; build and handoff PASS, whitespace check PASS. Re-tested after 5d23455.
+- First browser checkpoint `8a9c16c04b6e0b141de01c53f58480687e76dea0`, [Chromium 51957629039](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51957629039): earlier desktop workflow and goal, plan, practice demo passed; failed source-card assertion because blockchain matched personal sample notes and returned excerpts without a separate citation card. Inspected actual desktop screenshots; changed the demo knowledge prompt to independent binary search to exercise its real cited knowledge-base path; corrected one-session grammar, added factual previous-window activity and Vietnamese demo tests. No failure hidden or relaxed.
+- Integrated pre-adaptive browser checkpoint `cf21abf151bf087f8b4bdceda2169611d0157244`: [Chromium PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51957856039), [Handoff PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51957856067). Test-only branches are necessary because the local environment has no working Chromium executable; no PR and no production release before acceptance.
+- Limitations: only Chromium matrix and isolated sample/mock/provider-free UI interactions; no independent Safari/iOS/Windows assistive-tech audit, no inference accuracy or live paid test claim. Current Tech Lead P0 evidence is separate in WORKLOG-P0. Adaptive algorithm integration depends on the independent module landing on main.
+
+## Adaptive Learning landed during acceptance
+
+- AI workstream published `e4c74d949bd50e0ceafe791eeb72b9009262c2bd` with `public/study-intelligence.js` and its documented contract. Integrated the real read-only `analyzeProgress` output (seven local-calendar days, explicit time zone, known/unknown daily capacity and review estimate) on dashboard, planner and review. No copied scheduling algorithm, backend or RAG changes.
+- Dashboard shows known deadline shortfall, due/new review count and unknown availability distinctly. Planner offers optional daily availability and per-review estimate, shows allocated task/review time, known deficits and diagnostics; it is advisory, does not alter deadlines or automatically create tasks. Existing preview/approval remains the only plan mutation path.
+- Review uses the module's new/due/overdue/scheduled states and evidence counts; opens the exact existing question after current-key validation, without rating or recording an attempt. Existing quiz correctness and self-rating evidence remain separate. Normal session budgets are not persisted; demo uses labeled sample estimates.
+- HTTP deployment loads the module directly. The standalone offline HTML preview retains the original planning/practice tools with a clear unavailable note; the shared preview build script is coordinator-owned and unchanged.
+- Integrated RAG workstream's unrelated commit `cf6312b` by fast-forward/reapplying UI-only changes. RAG and algorithm code are unchanged by this workstream.
+- At Adaptive base `e4c74d9`: 286/286 unit tests and build PASS. Re-run against newest main and acceptance checkpoint before release.
+- Integrated RAG v4 base cf6312b: 296/296 tests and build PASS; whitespace check PASS.

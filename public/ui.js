@@ -35,3 +35,25 @@ export function icon(name) {
   return '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+paths[name]+'</svg>';
 }
 export const metricIcons=Object.freeze({'▤':'courses','✓':'check','◉':'progress','↗':'trend','◇':'credits'});
+
+// Presentation-only aggregates. Inputs are the existing workspace records,
+// never generated grades, inferred mastery, or a new adaptive algorithm.
+export function studyWindow(state,dates) {
+ const days=new Set(dates), cleanMinutes=value=>Number.isFinite(Number(value))?Math.max(0,Number(value)):0;
+ const perDay=dates.map(date=>({date,minutes:state.studyLog.filter(s=>s.date===date).reduce((n,s)=>n+cleanMinutes(s.minutes),0)}));
+ const scheduled=state.tasks.filter(t=>days.has(t.date));
+ const pending=scheduled.filter(t=>!t.done);
+ return {perDay,logged:perDay.reduce((n,d)=>n+d.minutes,0),scheduled:scheduled.length,completed:scheduled.length-pending.length,pending:pending.length,pendingMinutes:pending.reduce((n,t)=>n+cleanMinutes(t.minutes),0)};
+}
+export function reviewEvidence(history) {
+ const rows=Array.isArray(history)?history.filter(a=>a&&['quiz','flashcard'].includes(a.kind)&&typeof a.correct==='boolean'):[];
+ const quiz=rows.filter(a=>a.kind==='quiz'),flash=rows.filter(a=>a.kind==='flashcard');
+ // History is append-ordered by recordPractice. Latest attempt wins per
+ // exact question/source/type; flashcard self-rating is not quiz accuracy.
+ const latest=new Map();
+ for(const row of rows){const key=JSON.stringify([row.kind,row.source,row.question]);latest.delete(key);latest.set(key,row)}
+ return {quizAttempts:quiz.length,quizCorrect:quiz.filter(a=>a.correct).length,flashRatings:flash.length,flashKnown:flash.filter(a=>a.correct).length,needsReview:[...latest.values()].filter(a=>!a.correct).reverse()};
+}
+export function validStudyGoal(value) {
+ const n=Number(value);return Number.isInteger(n)&&n>=15&&n<=10080?n:0;
+}
