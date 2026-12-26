@@ -2,6 +2,10 @@
 
 Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
 
+## 2026-12-26 — AI-001, independent retrieval benchmark
+
+- Added frozen paired Vietnamese/English holdout with 76 academic prompts across 19 subjects and 16 negatives, offline and opt-in live retrieval evaluation, per-language/subject metrics and misses, and regression tests. Offline results recorded; live hybrid remains blocked on authorized provider credentials. No runtime ranking, API, UI, corpus, index or dependency changes.
+
 ## 2026-12-26 — UI-006, Vietnamese typography
 
 - Fixed platform-dependent serif fallback for Vietnamese diacritics by bundling original Lora Regular (SIL OFL), using safe local sans fallback, loosening Vietnamese display tracking and line height, and testing actual font loading and composed/decomposed glyph shaping. Existing bilingual UI, data and backend remain unchanged.

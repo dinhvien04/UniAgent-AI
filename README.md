@@ -127,6 +127,9 @@ The app ships **304 original bilingual-topic (Vietnamese explanations, English a
 
 All six unrelated examples returned no hybrid hits. Five target notes remained outside the top eight; retrieval, citations, and model-generated answers are not guaranteed correct. Further-reading links may cover the general subject rather than every detail. This is retrieval-augmented generation, not weight training.
 
+### AI-001 — independent bilingual retrieval holdout
+
+`npm run eval:rag` evaluates 76 new paired academic prompts across all 19 subjects and 16 negative prompts, with Recall@1/3/8, hit rate, MRR@8, abstention, language and subject breakdowns, and case-level misses. No development-set queries or target topics are reused. The default evaluates lexical and the production-gated lexical path offline. `npm run eval:rag -- --json` emits machine-readable rows. With authorized `CF_ACCOUNT_ID` and `CF_AI_TOKEN` already in the environment, use `npm run eval:rag -- --live` for fresh BGE-M3 hybrid evaluation (may consume quota, fails without a hybrid score if any batch fails). No real hybrid run or answer-quality claim is made without those credentials and actual results. See [protocol and measured offline baseline](docs/RAG_EVALUATION.md). Do not tune this frozen holdout.
 
 ## Contributor handoff and automated verification
 

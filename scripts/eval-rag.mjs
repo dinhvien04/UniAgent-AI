@@ -1,0 +1,200 @@
+// AI-001: reproducible held-out academic retrieval, not chat-answer scoring.
+// Default is offline, with no account, workspace, or model traffic.
+// --live embeds only this public, frozen question set via the existing provider.
+import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import {KNOWLEDGE, KNOWLEDGE_VERSION, searchKnowledge} from '../public/knowledge.js';
+import {routeIntent} from '../public/workspace-agent.js';
+import {EMBEDDING_MODEL, indexMetadata, embedText, hybridRank, semanticQuery, shouldEmbed, vectorNorm} from '../lib/semantic.js';
+import shards from '../lib/vectors/index.js';
+import {cases, HOLDOUT_VERSION} from '../tests/rag-holdout.mjs';
+
+const docs = new Map(KNOWLEDGE.map(note => [note.id, note]));
+const ks = [1, 3, 8];
+const maxK = ks.at(-1);
+const round = n => Math.round(n * 10000) / 10000;
+const divide = (n, d) => d ? round(n / d) : null;
+const digest = s => createHash('sha256').update(s).digest('hex');
+
+export function validateDataset(dataset) {
+  if (!Array.isArray(dataset) || !dataset.length) throw Error('Empty holdout');
+  const seen = new Set(), queries = new Set();
+  for (const c of dataset) {
+    if (!c || typeof c.id !== 'string' || !c.id || seen.has(c.id) ||
+        typeof c.pair !== 'string' || !c.pair ||
+        !['vi', 'en'].includes(c.language) ||
+        !['academic','everyday','workspace','uncovered'].includes(c.kind) ||
+        typeof c.query !== 'string' || !c.query.trim() || c.query.length > 2500 ||
+        !Array.isArray(c.targets) || new Set(c.targets).size !== c.targets.length ||
+        c.targets.some(id => !docs.has(id)) || (c.kind === 'academic') !== Boolean(c.targets.length)) {
+      throw Error('Invalid holdout case');
+    }
+    const normalized = c.query.normalize('NFC').trim().toLowerCase();
+    if (queries.has(normalized)) throw Error('Duplicate holdout query');
+    seen.add(c.id); queries.add(normalized);
+  }
+}
+
+function gating(c) {
+  // Match the production retrieval decision using an empty conversation and no private excerpts.
+  const route = routeIntent(c.query, []);
+  return {route: route.kind, enabled: shouldEmbed(c.query, route)};
+}
+
+// The network operation is explicit and bounded. Do not silently fall back or
+// substitute cached development-set embeddings if any live batch fails.
+export async function fetchLiveVectors(dataset, {account, token, upstream = fetch}) {
+  validateDataset(dataset);
+  if (!/^[a-f0-9]{32}$/i.test(account || '') || typeof token !== 'string' || token.length < 15 || token.length > 512)
+    throw Error('Live evaluation requires authorized CF_ACCOUNT_ID and CF_AI_TOKEN in the environment.');
+  const enabled = dataset.filter(c => gating(c).enabled);
+  const vectors = new Map();
+  for (let offset = 0; offset < enabled.length; offset += 8) {
+    const batch = enabled.slice(offset, offset + 8);
+    let found;
+    try {
+      found = await embedText(batch.map(c => semanticQuery(c.query, [])), account, token, upstream, 20000);
+    } catch {
+      // An upstream exception may contain an account URL; never serialize it.
+      throw Error('Live embedding batch ' + (Math.floor(offset / 8) + 1) +
+        ' failed (provider, quota, timeout or invalid response). No hybrid score produced.');
+    }
+    found.forEach((v, i) => vectors.set(batch[i].id, v));
+  }
+  return {vectors, requests: Math.ceil(enabled.length / 8), embedded: enabled.length};
+}
+
+function result(c, ranked, strategy) {
+  const ids = ranked.map(row => row.id);
+  if (ids.length > maxK || new Set(ids).size !== ids.length || ids.some(id => !docs.has(id)))
+    throw Error('Invalid ranked note IDs');
+  const targetRanks = Object.fromEntries(c.targets.map(id => [id, ids.includes(id) ? ids.indexOf(id) + 1 : null]));
+  const ranks = Object.values(targetRanks).filter(r => r !== null);
+  return {strategy, ids, targetRanks, firstRelevantRank: ranks.length ? Math.min(...ranks) : null,
+    missingTargets: c.targets.filter(id => targetRanks[id] === null)};
+}
+
+// Compute macro recall (all judged relevant IDs) and hit rate (any relevant ID)
+// at the same cutoffs. A null metric means that group has no applicable cases.
+export function summarizeRankings(rows) {
+  const positive = rows.filter(r => r.targets.length);
+  const negative = rows.filter(r => !r.targets.length);
+  const n = positive.length;
+  const metrics = {};
+  for (const k of ks) {
+    metrics['hit@'+k] = divide(positive.filter(r => r.firstRelevantRank !== null && r.firstRelevantRank <= k).length, n);
+    metrics['recall@'+k] = divide(positive.reduce((sum, r) => sum +
+      Object.values(r.targetRanks).filter(rank => rank !== null && rank <= k).length / r.targets.length, 0), n);
+  }
+  metrics['mrr@8'] = divide(positive.reduce((sum, r) => sum + (r.firstRelevantRank ? 1/r.firstRelevantRank : 0), 0), n);
+  const falsePositives = negative.filter(r => r.ids.length > 0);
+  const strategies = {};
+  for (const row of rows) strategies[row.strategy] = (strategies[row.strategy] || 0) + 1;
+  return {positives:n, negatives:negative.length, ...metrics,
+    abstention:divide(negative.length - falsePositives.length, negative.length),
+    falsePositives:falsePositives.length,
+    missedQueries:positive.filter(r => r.missingTargets.length > 0).length,
+    strategies};
+}
+
+function summarizePairs(rows) {
+  const pairs = new Map();
+  for (const row of rows.filter(r => r.targets.length)) {
+    if (!pairs.has(row.pair)) pairs.set(row.pair, {});
+    pairs.get(row.pair)[row.language] = row.firstRelevantRank !== null;
+  }
+  const outcomes = {both:0, viOnly:0, enOnly:0, neither:0};
+  for (const pair of pairs.values()) {
+    if (pair.vi === undefined || pair.en === undefined) continue;
+    outcomes[pair.vi ? pair.en ? 'both' : 'viOnly' : pair.en ? 'enOnly' : 'neither']++;
+  }
+  return outcomes;
+}
+
+export function evaluateRag(dataset = cases, vectors = null) {
+  validateDataset(dataset);
+  if (vectors !== null && !(vectors instanceof Map)) throw Error('Expected fresh query vectors');
+  const modes = ['lexical', 'gatedLexical', ...(vectors ? ['hybrid'] : [])];
+  const rows = dataset.map(c => {
+    const {route, enabled} = gating(c);
+    const lexical = searchKnowledge(c.query, {limit:maxK,history:[]});
+    const rankings = {
+      lexical: result(c, lexical, 'lexical'),
+      gatedLexical: result(c, enabled ? lexical : [], enabled ? 'lexical' : 'none')
+    };
+    if (vectors) {
+      if (enabled && !vectorNorm(vectors.get(c.id))) throw Error('Missing or invalid fresh vector for ' + c.id);
+      const ranked = enabled ? hybridRank(c.query, vectors.get(c.id), {limit:maxK,history:[]}) : {rows:[],strategy:'none',denseTop:null};
+      rankings.hybrid = {...result(c, ranked.rows, ranked.strategy), denseTop:ranked.denseTop === null ? null : round(ranked.denseTop)};
+    }
+    return {...c, category:c.targets.length ? docs.get(c.targets[0]).category : null, route, enabled, rankings};
+  });
+  const summaries = {};
+  for (const mode of modes) {
+    const flat = rows.map(({rankings, ...c}) => ({...c, ...rankings[mode]}));
+    const byLanguage = Object.fromEntries(['vi','en'].map(lang => [lang, summarizeRankings(flat.filter(r => r.language === lang))]));
+    const byCategory = Object.fromEntries([...new Set(flat.map(r => r.category).filter(Boolean))].map(category =>
+      [category, summarizeRankings(flat.filter(r => r.category === category))]));
+    const byNegativeKind = Object.fromEntries([...new Set(flat.filter(r => !r.targets.length).map(r => r.kind))].map(kind =>
+      [kind, summarizeRankings(flat.filter(r => r.kind === kind))]));
+    summaries[mode] = {overall:summarizeRankings(flat), byLanguage, byCategory, byNegativeKind, pairedHitsAt8:summarizePairs(flat)};
+  }
+  return {holdoutVersion:HOLDOUT_VERSION, datasetSha256:digest(JSON.stringify(dataset)), corpusVersion:KNOWLEDGE_VERSION,
+    corpusSha256:digest(JSON.stringify(KNOWLEDGE)), indexSha256:digest(JSON.stringify(shards)), index:indexMetadata, cutoffs:ks, summaries, rows};
+}
+
+const pct = x => x === null ? '—' : (x*100).toFixed(1)+'%';
+export function formatReport(report) {
+  const modes = Object.keys(report.summaries);
+  const lines = ['# UniAgent academic retrieval holdout', '',
+    '- Dataset: '+report.holdoutVersion+' ('+report.rows.length+' prompts; SHA-256 '+report.datasetSha256+')',
+    '- Corpus: '+report.corpusVersion+' ('+report.index.indexed+' indexed notes; SHA-256 '+report.corpusSha256+')',
+    '- Index SHA-256: '+report.indexSha256,
+    '- Fresh query embeddings: '+(report.embeddingSource || 'not run'),
+    '- Scoring: retrieval of hand-judged target notes, not generated-answer accuracy.', '',
+    '| Method | Language | N (+/−) | Hit@1 | Recall@3 | Recall@8 | MRR@8 | Negative abstention |',
+    '|---|---|---:|---:|---:|---:|---:|---:|'];
+  for (const mode of modes) {
+    const summary = report.summaries[mode];
+    for (const [lang,s] of Object.entries({all:summary.overall,...summary.byLanguage})) {
+      lines.push('| '+[mode,lang,s.positives+'/'+s.negatives,pct(s['hit@1']),pct(s['recall@3']),pct(s['recall@8']),s['mrr@8']??'—',pct(s.abstention)].join(' | ')+' |');
+    }
+  }
+  for (const mode of modes) {
+    const s = report.summaries[mode];
+    lines.push('', '## '+mode, '',
+      'Paired top-8 hits (both / VI only / EN only / neither): '+Object.values(s.pairedHitsAt8).join(' / ')+'.',
+      'Strategies: '+JSON.stringify(s.overall.strategies)+'.', '',
+      '| Subject | N | Recall@3 | Recall@8 |', '|---|---:|---:|---:|');
+    for (const [cat, m] of Object.entries(s.byCategory)) lines.push('| '+[cat,m.positives,pct(m['recall@3']),pct(m['recall@8'])].join(' | ')+' |');
+    lines.push('', '| Negative group | N | Nonempty results | Abstention |','|---|---:|---:|---:|');
+    for (const [kind,m] of Object.entries(s.byNegativeKind)) lines.push('| '+[kind,m.negatives,m.falsePositives,pct(m.abstention)].join(' | ')+' |');
+    lines.push('', '### Misses and negative retrievals', '',
+      '| Case | Retrieval strategy | Missing target IDs | Returned top 8 IDs |', '|---|---|---|---|');
+    for (const row of report.rows) {
+      const r = row.rankings[mode];
+      if (r.missingTargets.length || (!row.targets.length && r.ids.length)) {
+        lines.push('| '+[row.id,r.strategy,r.missingTargets.join(', ')||'No relevant note expected',r.ids.join(', ')||'—'].join(' | ')+' |');
+      }
+    }
+  }
+  if (!modes.includes('hybrid')) lines.push('', 'Hybrid: NOT MEASURED. Use --live with authorized Workers AI credentials; no substitute vectors used.');
+  lines.push('', 'Limitations: manually authored paired scenarios; no independent human judgements or answer-generation checks. Results are not a population estimate.', '');
+  return lines.join('\n');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const flags = process.argv.slice(2);
+    if (flags.some(x => !['--live','--json'].includes(x)) || new Set(flags).size !== flags.length)
+      throw Error('Usage: npm run eval:rag -- [--live] [--json]');
+    const live = flags.includes('--live');
+    const fresh = live ? await fetchLiveVectors(cases, {account:process.env.CF_ACCOUNT_ID,token:process.env.CF_AI_TOKEN}) : null;
+    const report = evaluateRag(cases, fresh?.vectors ?? null);
+    report.embeddingSource = live ? 'Live '+EMBEDDING_MODEL+' ('+fresh.embedded+' prompts in '+fresh.requests+' bounded requests)' : 'not run (offline lexical evaluation)';
+    console.log(flags.includes('--json') ? JSON.stringify(report,null,2) : formatReport(report));
+  } catch (e) {
+    console.error('RAG evaluation failed: '+e.message);
+    process.exitCode = 1;
+  }
+}
