@@ -60,6 +60,14 @@ try{
         if(viewport.width<=760&&v==='dashboard'){const main=await p.locator('.focus-main').boundingBox(),actions=await p.locator('.focus-actions').boundingBox();assert.ok(actions.y>=main.y+main.height,'mobile focus actions must not overlap study count');const note=await p.locator('.sample-notice > span').boundingBox(),cta=await p.locator('.sample-notice .button').boundingBox();assert.ok(note.width>=210&&note.height<=(language==='vi'?70:50)&&cta.y>=note.y+note.height-1,'mobile sample notice must remain readable and stack its action');}
         if(viewport.width<=760&&v==='calendar')assert.ok(await p.locator('.calendar-week').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile agenda must not scroll horizontally');
         if(v==='dashboard'){assert.equal(await p.locator('#app .focus-main h2').count(),1);assert.equal(await p.locator('.focus-number').textContent(),'1');assert.equal(await p.locator('.orbital-illustration').count(),0);}
+        if(v==='assistant'){
+          const chat=await p.locator('.chat-card').boundingBox(),rail=await p.locator('.assistant-shortcuts').boundingBox();
+          assert.ok(viewport.width<=760?rail.y>=chat.y+chat.height-1:rail.x>=chat.x+chat.width-1,name+' conversation must come before the utility rail');
+          assert.ok(await p.locator('.chat-send').isDisabled(),'empty prompt cannot be sent');
+          assert.equal(await p.locator('.chat-starters button').count(),2);
+          assert.ok(await p.locator('.chat-messages').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'conversation must not overflow');
+        }
+        if(v==='library')assert.equal(await p.locator('#doc-upload').getAttribute('aria-label'),language==='vi'?'Nhập ghi chú hoặc mã nguồn':'Import notes or source code');
         if(v==='tasks')assert.equal(await p.locator('.chip[aria-pressed=true]').count(),1);
         if(v==='settings')assert.equal(await p.locator('.theme-option[aria-pressed=true]').count(),1);
         if(fullWorkflow||v==='dashboard'||v==='calendar')await screenshot(p,name+'-'+language+'-'+theme+'-'+v);
@@ -74,7 +82,15 @@ try{
     assert.equal(await p.locator('#modal-title').textContent(),'Thêm công việc');
     await p.getByRole('button',{name:'Hủy',exact:true}).click();
     if(fullWorkflow){
-      await view(p,'assistant');await p.locator('#prompt').fill('Bản nháp / draft');
+      await view(p,'assistant');
+      await click(p,'chat-starter');assert.ok((await p.locator('#prompt').inputValue()).length>0);
+      assert.equal(await p.locator('.chat-message.user').count(),0,'starter only prefills');
+      await p.locator('#prompt').fill('   ');assert.ok(await p.locator('.chat-send').isDisabled());
+      await p.locator('#prompt').fill('Bản nháp / draft');assert.equal(await p.locator('#prompt-count').textContent(),'16 / 3000');
+      await p.locator('#theme').click();assert.equal(await p.locator('#prompt').inputValue(),'Bản nháp / draft');
+      if(drawer)await p.locator('#menu').click();await p.locator('[data-view=tasks]').click();
+      if(drawer)await p.locator('#menu').click();await p.locator('[data-view=assistant]').click();
+      assert.equal(await p.locator('#prompt').inputValue(),'Bản nháp / draft','route navigation must retain the draft');
       if(drawer){await p.locator('#menu').click();await p.locator('#drawer-language').selectOption('en');await p.keyboard.press('Escape')}
       else await p.locator('#language').selectOption('en');
       assert.equal(await p.locator('#prompt').inputValue(),'Bản nháp / draft');
@@ -90,7 +106,12 @@ try{
     if(drawer){
       await p.locator('#menu').click();
       assert.equal(await p.locator('#menu').getAttribute('aria-expanded'),'true');
-      await p.keyboard.press('Escape');
+      assert.ok(await p.locator('.main').evaluate(e=>e.inert),'drawer disables background');
+      await p.locator('#drawer-close').focus();await p.keyboard.press('Shift+Tab');
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'drawer-language');
+      await p.keyboard.press('Tab');assert.equal(await p.evaluate(()=>document.activeElement.id),'drawer-close');
+      await p.locator('#drawer-close').click();assert.equal(await p.evaluate(()=>document.activeElement.id),'menu');
+      await p.locator('#menu').click();await p.keyboard.press('Escape');
       assert.equal(await p.locator('#menu').getAttribute('aria-expanded'),'false');
       await p.locator('#menu').click();await p.locator('[data-view="dashboard"]').click();
       assert.equal(await p.locator('#menu').getAttribute('aria-expanded'),'false');
@@ -115,7 +136,7 @@ try{
     await view(p,'settings');await p.locator('#mode').selectOption('local');await p.locator('#ai-form button[type=submit]').click();
     // In-app navigation keeps the configured session, unlike a page reload.
     if(drawer)await p.locator('#menu').click();await p.locator('[data-view="assistant"]').click();
-    await p.locator('#prompt').fill('What is my GPA?');await p.locator('#chat-form button[type=submit]').click();await p.locator('.chat-message.assistant').nth(1).waitFor();assert.match(await p.locator('.chat-message.assistant').nth(1).textContent(),/GPA/i);
+    await p.locator('#prompt').fill('What is my GPA?');await p.locator('#prompt').press('Control+Enter');await p.locator('.chat-message.assistant').nth(1).waitFor();assert.match(await p.locator('.chat-message.assistant').nth(1).textContent(),/GPA/i);
     // AI-002: real local conversation, with no server inference or record mutation.
     const ask=async prompt=>{
       const replies=p.locator('.chat-message.assistant'),count=await replies.count();
@@ -143,12 +164,27 @@ try{
     await p.locator('#prompt').fill('tao cv Browser local revision ngay mai 45p uu tien cao');await p.locator('#chat-form button[type=submit]').click();
     await p.locator('.action-card').last().waitFor();assert.match(await p.locator('.action-card').last().textContent(),/Browser local revision/);
     assert.equal(await taskCount(),localBefore,'local proposal must not mutate workspace');
+    assert.equal(await p.locator('.action-card').last().getAttribute('data-status'),'pending');
+    await screenshot(p,name+'-pending-approval');
     await p.locator('.action-card [data-action="apply-action"]').last().click();await p.getByRole('button',{name:'✓ Applied',exact:true}).last().waitFor();
     assert.equal(await taskCount(),localBefore+1);
+    assert.equal(await p.locator('.action-card').last().getAttribute('data-status'),'applied');
+    await ask('tao cv Browser dismissed revision ngay mai 45p uu tien cao');
+    const dropped=p.locator('.action-card').last();await dropped.locator('[data-action=dismiss-action]').click();
+    assert.equal(await dropped.getAttribute('data-status'),'dismissed');assert.equal(await taskCount(),localBefore+1);
+    assert.ok(await dropped.locator('[data-action=apply-action]').isDisabled());
     // Mock only the server response: exercise real preview and approval logic without live keys/cost.
-    await p.route('**/api/agent',async route=>{if(route.request().method()!=='POST')return route.continue();await route.fulfill({json:{reply:'Sample test proposal',actions:[{name:'create_task',title:'Browser approved task',courseId:'',date:new Date().toISOString().slice(0,10),priority:'medium',minutes:15}]}})});
+    let releaseResponse;const responseGate=new Promise(resolve=>{releaseResponse=resolve});
+    await p.route('**/api/agent',async route=>{if(route.request().method()!=='POST')return route.continue();await responseGate;await route.fulfill({json:{reply:'Sample test proposal <img src=x onerror=alert(1)>',actions:[{name:'create_task',title:'Browser approved task',courseId:'',date:new Date().toISOString().slice(0,10),priority:'medium',minutes:15}]}})});
     await view(p,'settings');await p.locator('#mode').selectOption('byok');await p.locator('#f-accountId').fill('0'.repeat(32));await p.locator('#f-token').fill('mock-test-token-not-a-secret');await p.locator('#ai-form button[type=submit]').click();
-    if(drawer)await p.locator('#menu').click();await p.locator('[data-view="assistant"]').click();const prior=await taskCount();await p.locator('#prompt').fill('Create a task for revision');await p.locator('#chat-form button[type=submit]').click();await p.locator('.action-card').last().waitFor();assert.equal(await taskCount(),prior);await p.locator('.action-card [data-action="apply-action"]').last().click();await p.getByRole('button',{name:'✓ Applied',exact:true}).last().waitFor();assert.equal(await taskCount(),prior+1);
+    if(drawer)await p.locator('#menu').click();await p.locator('[data-view="assistant"]').click();const prior=await taskCount();await p.locator('#prompt').fill('Create a task for revision');await p.locator('#chat-form button[type=submit]').click();await p.locator('.thinking').waitFor();
+    await p.locator('#prompt').fill('Next draft while waiting');assert.ok(await p.locator('.chat-send').isDisabled());
+    await p.locator('#theme').click();assert.equal(await p.locator('#prompt').inputValue(),'Next draft while waiting');
+    releaseResponse();await p.locator('.thinking').waitFor({state:'hidden'});await p.locator('.action-card').last().waitFor();
+    assert.equal(await p.locator('#prompt').inputValue(),'Next draft while waiting');assert.ok(await p.locator('.chat-send').isEnabled());
+    assert.equal(await p.locator('.bubble img').count(),0,'model output rendered as escaped text');
+    assert.ok((await p.locator('.message-text').last().textContent()).includes('<img src=x onerror=alert(1)>'));
+    assert.equal(await taskCount(),prior);await p.locator('.action-card [data-action="apply-action"]').last().click();await p.getByRole('button',{name:'✓ Applied',exact:true}).last().waitFor();assert.equal(await taskCount(),prior+1);
     await p.emulateMedia({reducedMotion:'reduce'});await view(p,'review');assert.equal(await p.locator('.flashcard-inner').evaluate(el=>getComputedStyle(el).animationName),'none');
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
     // Exercise backup export and safe reset confirmation using only the isolated sample workspace.
