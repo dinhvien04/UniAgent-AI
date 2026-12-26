@@ -45,3 +45,59 @@ export function academicLexical(query,{limit=8,history=[]}={}){
  const fused=reciprocalRanks([{rows:aliases,weight:1.4},{rows:strongBody,weight:1}]);
  return rowsFor(fused,limit);
 }
+
+// V3 candidate only: preserve V2 and production baselines for repeatable comparisons.
+// Short, ambiguous tokens must not become evidence just because they occur in a note.
+const candidateStop=new Set([...stop,...'get find show help need want give make say right now thing things way ways question information ve xem tim giup muon biet cach nao thong tin mot so nhung thu'.split(' ')]);
+const candidateTokens=s=>(foldText(s).match(/[\p{L}\p{N}]+/gu)||[]).filter(t=>t.length>1&&!candidateStop.has(t));
+const normalize=s=>foldText(s).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const phrase=(q,p)=>p&&(' '+q+' ').includes(' '+p+' ');
+const aliasIndex=KNOWLEDGE.map((k,i)=>({id:k.id,title:normalize(k.title),aliases:k.aliases.map(normalize),bodyIndex:index[i]}));
+const titleDf=new Map();
+for(const k of aliasIndex)for(const t of new Set(candidateTokens(k.title+' '+k.aliases.join(' '))))titleDf.set(t,(titleDf.get(t)||0)+1);
+
+// Intent hints are conservative and scoped to explicit current local services or
+// personal-account lookups. Academic/explanatory uses of the same nouns remain eligible.
+export function candidateOutOfScope(query){
+ const q=normalize(query);
+ const academic=/\b(?:dinh nghia|nguyen ly|co che|giai thich|thuat toan|mo hinh|explain|define|principle|algorithm|model|protocol|in computer science)\b/.test(q);
+ if(academic)return false;
+ const localService=/\b(?:nha hang|quan an|khach san|ve xe|ve tau|ve phim|restaurant|hotel|bus ticket|train ticket|movie ticket|showtimes|rental prices)\b/.test(q);
+ const localRequest=/\b(?:tim|mua|dat|gia|gan day|toi nay|ngay mai|cuoi tuan|find|book|price|prices|nearby|tonight|tomorrow|weekend|delivers|delivery)\b/.test(q);
+ const personal=/\b(?:ghi chu|lich thi|lich hoc|bai tap|mon hoc|notes|schedule|exams|courses|assignments|submissions|tasks)\b/.test(q);
+ const owner=/\b(?:cua toi|cua minh|cua tao|tai khoan|my|personal|my account)\b/.test(q);
+ const lookup=/\b(?:xem|liet ke|bao nhieu|con|show|list|which|how many|view)\b/.test(q);
+ return localService&&localRequest||personal&&owner&&lookup;
+}
+
+export function candidateAcademicLexical(query,{limit=8,history=[]}={}){
+ const effective=referenceQuery(query,history),q=normalize(effective);
+ if(candidateOutOfScope(effective))return [];
+ const terms=[...new Set(candidateTokens(effective))];
+ if(!terms.length)return [];
+ // Unknown words remain in the denominator. Dropping them made off-topic
+ // Vietnamese questions with two incidental overlaps appear fully relevant.
+ const total=terms.reduce((sum,t)=>sum+(df.has(t)?idf(t):Math.log(index.length+1)),0);
+ const bodyById=new Map(bodyRank(effective).map(r=>[r.id,r]));
+ const rows=[];
+ for(const a of aliasIndex){
+  const k=a.bodyIndex;
+  const overlap=terms.filter(t=>k.counts.has(t));
+  const coverage=overlap.reduce((sum,t)=>sum+idf(t),0)/total;
+  const titleTerms=new Set(candidateTokens(a.title));
+  const distinctive=terms.filter(t=>titleTerms.has(t)&&(titleDf.get(t)||0)<=index.length*.12);
+  const exact=a.aliases.filter(p=>phrase(q,p)&&candidateTokens(p).some(t=>(titleDf.get(t)||0)<=index.length*.12));
+  const multi=exact.some(p=>candidateTokens(p).length>=2);
+  const titleHits=terms.filter(t=>titleTerms.has(t));
+  const body=bodyById.get(a.id);
+  // A specific exact alias can stand alone; incidental body matches need both
+  // coverage of the original query and some title-level corroboration.
+  if(!multi&&!(exact.length&&(distinctive.length||coverage>=.5))&&
+     !(body&&body.score>=5&&coverage>=.38&&distinctive.length&&overlap.length>=2))continue;
+  const score=(body?.score||0)+8*Number(multi)+4*Number(exact.length>0)+4*titleHits.length+5*coverage;
+  rows.push({id:a.id,score});
+ }
+ rows.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
+ // Do not pad to k with weak, incidental matches.
+ return rowsFor(rows.filter(r=>r.score>=(rows[0]?.score||0)*.55),limit);
+}

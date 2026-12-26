@@ -5,10 +5,12 @@ import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {KNOWLEDGE, KNOWLEDGE_VERSION, searchKnowledge} from '../public/knowledge.js';
 import {routeIntent} from '../public/workspace-agent.js';
-import {EMBEDDING_MODEL, indexMetadata, embedText, hybridRank, experimentalHybridRank, experimentalLexicalRank, lexicalRank, semanticQuery, shouldEmbed, vectorNorm} from '../lib/semantic.js';
+import {EMBEDDING_MODEL, indexMetadata, embedText, hybridRank, experimentalHybridRank, experimentalLexicalRank, candidateLexicalRank, candidateHybridRank, lexicalRank, semanticQuery, shouldEmbed, vectorNorm} from '../lib/semantic.js';
 import shards from '../lib/vectors/index.js';
 import {cases, HOLDOUT_VERSION} from '../tests/rag-holdout.mjs';
 import {casesV2,HOLDOUT_VERSION_V2} from '../tests/rag-holdout-v2.mjs';
+import {casesV3,HOLDOUT_VERSION_V3} from '../tests/rag-holdout-v3.mjs';
+import {devV3} from '../tests/rag-dev-v3.mjs';
 
 const docs = new Map(KNOWLEDGE.map(note => [note.id, note]));
 const ks = [1, 3, 8];
@@ -113,9 +115,10 @@ function summarizePairs(rows) {
 }
 
 export function evaluateRag(dataset = cases, vectors = null) {
+  const v3=dataset===casesV3||dataset===devV3;
   validateDataset(dataset);
   if (vectors !== null && !(vectors instanceof Map)) throw Error('Expected fresh query vectors');
-  const modes = ['lexical', 'gatedLegacyLexical', 'gatedLexical', 'experimentalLexical', ...(vectors ? ['hybrid','experimentalHybrid'] : [])];
+  const modes = ['lexical', 'gatedLegacyLexical', 'gatedLexical', 'experimentalLexical', ...(v3?['candidateLexicalV3']:[]), ...(vectors ? ['hybrid','experimentalHybrid',...(v3?['candidateHybridV3']:[])] : [])];
   const rows = dataset.map(c => {
     const {route, enabled} = gating(c);
     const lexical = searchKnowledge(c.query, {limit:maxK,history:[]});
@@ -125,12 +128,17 @@ export function evaluateRag(dataset = cases, vectors = null) {
       gatedLexical: result(c, enabled ? lexicalRank(c.query,{limit:maxK}) : [], enabled ? 'lexical' : 'none'),
       experimentalLexical: result(c,enabled?experimentalLexicalRank(c.query,{limit:maxK}):[],enabled?'experimental-lexical':'none')
     };
+    if(v3)rankings.candidateLexicalV3=result(c,enabled?candidateLexicalRank(c.query,{limit:maxK}):[],enabled?'candidate-lexical-v3':'none');
     if (vectors) {
       if (enabled && !vectorNorm(vectors.get(c.id))) throw Error('Missing or invalid fresh vector for ' + c.id);
       const ranked = enabled ? hybridRank(c.query, vectors.get(c.id), {limit:maxK,history:[]}) : {rows:[],strategy:'none',denseTop:null};
       rankings.hybrid = {...result(c, ranked.rows, ranked.strategy), denseTop:ranked.denseTop === null ? null : round(ranked.denseTop)};
       const candidate=enabled?experimentalHybridRank(c.query,vectors.get(c.id),{limit:maxK}):{rows:[],strategy:'none',denseTop:null};
       rankings.experimentalHybrid={...result(c,candidate.rows,candidate.strategy),denseTop:candidate.denseTop===null?null:round(candidate.denseTop)};
+      if(v3){
+        const next=enabled?candidateHybridRank(c.query,vectors.get(c.id),{limit:maxK}):{rows:[],strategy:'none',denseTop:null};
+        rankings.candidateHybridV3={...result(c,next.rows,next.strategy),denseTop:next.denseTop===null?null:round(next.denseTop)};
+      }
     }
     return {...c, category:c.targets.length ? docs.get(c.targets[0]).category : null, route, enabled, rankings};
   });
@@ -151,7 +159,24 @@ export function evaluateRag(dataset = cases, vectors = null) {
     return {baseline,candidate,status:regressions.length?'FAIL':'PASS',regressions};
   };
   const candidateGates=[compare('gatedLexical','experimentalLexical'),...(vectors?[compare('hybrid','experimentalHybrid')]:[])];
-  return {candidateGates,holdoutVersion:dataset===casesV2?HOLDOUT_VERSION_V2:HOLDOUT_VERSION, datasetSha256:digest(JSON.stringify(dataset)), corpusVersion:KNOWLEDGE_VERSION,
+  // Check language-specific regressions and negative buckets too: an aggregate
+  // improvement must not hide damage to one language or query class.
+  if(v3){
+    const strict=(baseline,candidate)=>{
+      const a=summaries[baseline],b=summaries[candidate], regressions=[];
+      const check=(prefix,x,y,metrics)=>{
+        for(const k of metrics)if(x[k]!==null&&y[k]!==null&&y[k]<x[k])regressions.push(prefix+k);
+      };
+      const metrics=['hit@1','recall@3','recall@8','mrr@8','abstention'];
+      check('overall:',a.overall,b.overall,metrics);
+      for(const lang of ['vi','en'])check(lang+':',a.byLanguage[lang],b.byLanguage[lang],metrics);
+      for(const kind of Object.keys(a.byNegativeKind))check(kind+':',a.byNegativeKind[kind],b.byNegativeKind[kind],['abstention']);
+      return {baseline,candidate,status:regressions.length?'FAIL':'PASS',regressions};
+    };
+    candidateGates.push(strict('gatedLexical','candidateLexicalV3'));
+    if(vectors)candidateGates.push(strict('hybrid','candidateHybridV3'));
+  }
+  return {candidateGates,holdoutVersion:dataset===casesV3?HOLDOUT_VERSION_V3:dataset===devV3?'development-v3':dataset===casesV2?HOLDOUT_VERSION_V2:HOLDOUT_VERSION, datasetSha256:digest(JSON.stringify(dataset)), corpusVersion:KNOWLEDGE_VERSION,
     corpusSha256:digest(JSON.stringify(KNOWLEDGE)), indexSha256:digest(JSON.stringify(shards)), index:indexMetadata, cutoffs:ks, summaries, rows};
 }
 
@@ -199,14 +224,14 @@ export function formatReport(report) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const flags = process.argv.slice(2);
-    if (flags.some(x => !['--live','--json','--v2','--require-gates'].includes(x)) || new Set(flags).size !== flags.length)
-      throw Error('Usage: npm run eval:rag -- [--live] [--json] [--v2] [--require-gates]');
-    const live = flags.includes('--live'),dataset=flags.includes('--v2')?casesV2:cases;
+    if (flags.some(x => !['--live','--json','--v2','--v3','--dev-v3','--require-gates'].includes(x)) || new Set(flags).size !== flags.length || flags.filter(x=>['--v2','--v3','--dev-v3'].includes(x)).length>1 || flags.includes('--dev-v3')&&flags.includes('--require-gates'))
+      throw Error('Usage: npm run eval:rag -- [--live] [--json] [--v2|--v3|--dev-v3] [--require-gates]');
+    const live = flags.includes('--live'),dataset=flags.includes('--v3')?casesV3:flags.includes('--dev-v3')?devV3:flags.includes('--v2')?casesV2:cases;
     const fresh = live ? await fetchLiveVectors(dataset, {account:process.env.CF_ACCOUNT_ID,token:process.env.CF_AI_TOKEN}) : null;
     const report = evaluateRag(dataset, fresh?.vectors ?? null);
     report.embeddingSource = live ? 'Live '+EMBEDDING_MODEL+' ('+fresh.embedded+' prompts in '+fresh.requests+' bounded requests)' : 'not run (offline lexical evaluation)';
     console.log(flags.includes('--json') ? JSON.stringify(report,null,2) : formatReport(report));
-    if(flags.includes('--require-gates')&&(!live||report.candidateGates.some(g=>g.status!=='PASS')))process.exitCode=1;
+    if(flags.includes('--require-gates')&&(!live||report.candidateGates.filter(g=>dataset!==casesV3||g.candidate.endsWith('V3')).some(g=>g.status!=='PASS')))process.exitCode=1;
   } catch (e) {
     console.error('RAG evaluation failed: '+e.message);
     process.exitCode = 1;
