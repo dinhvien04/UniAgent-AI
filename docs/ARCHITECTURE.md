@@ -5,6 +5,7 @@ UniAgent AI is a dependency-free, local-first browser application with an option
 | Area | Paths | Responsibility |
 | --- | --- | --- |
 | UI | `public/index.html`, `public/styles.css`, `public/app.js` | Navigation, pages, localStorage, settings, action previews, reference library |
+| Interface language | `public/i18n.js`, `public/app.js` | English/Vietnamese display messages, locale and device-local preference outside the workspace backup; never translate user data or tool IDs |
 | Workspace | `public/core.js`, `public/workspace-agent.js` | Data models, dates, grades, tasks, retrieval, validation, intent routing, approval/revalidation |
 | API | `api/agent.js` | Request validation, authorization, rate limit, deterministic replies, retrieval, provider request and validated proposals |
 | Tool schemas | `lib/agent.js`, `lib/precise.js`, `lib/practice-bank.js` | Agent tool definitions, exact proposals, authored practice bank |
