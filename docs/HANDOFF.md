@@ -1,6 +1,19 @@
 # Contributor handoff — UniAgent AI
 
-## Current checkpoint — UI-006 (Vietnamese font correction)
+## Current checkpoint — UI-006 (production verification)
+
+**Date:** 2026-12-26 · **Status:** DONE — exact main CI and public production verified. **Verification branch:** `work/UI-006-release-verification` (documentation only). **Verified release:** `e3b6c5ad64d17bc3c2d131e3018518a667c38969` on `main` (merged PR #2; original branch head `0b5c525`).
+
+- Read root AGENTS.md and every document in docs/, plus DESIGN.md and the project-local UI skill. Fetched current main; the UI-006 work branch and all previous UI branches are already merged. No feature code was changed or repeated.
+- Exact release [Handoff CI PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51898765538) and [Chrome browser smoke PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51898765527), both for the full main SHA above. The browser suite includes 160 view/theme/language combinations, two workflows and Lora NFC/NFD shaping checks. Local `npm run handoff` independently passed 155/155 tests, build and required-document checks (Node v24.24.0), with a clean checkout at that SHA. No live provider inference or full cross-browser/Windows-specific acceptance was tested.
+- GitHub commit status reports [Vercel deployment success](https://vercel.com/dinhvien04s-projects/uniagent-ai/CF5YzsgYF1sjVCHihspgLtoHngki) for the exact release SHA. Independently fetched production `design-system.css`, `app.js` and `fonts/Lora-Regular.ttf` with a cache-busting query: all three match the repository release bytes; font SHA-256 is `7ed00e7c9cdf16ab7e2fd2361fe45d4f0b61263cd60aae398b27b7ee08108827`. Public GET /api/agent returned metadata for agent 4.0, 19 tools, 304 notes in 19 categories, 43 authored practice questions, and 304 indexed notes; no model call was made.
+- Opened the public production app in a real browser. Switched EN→VI; inspected the dashboard, where “cần” and “sắp” display together with Vietnamese marks and `3,6 giờ` is formatted correctly. The computed H1 font family begins with Lora. Opened all eight Vietnamese routes and observed their translated headings, refreshed to confirm VI persisted, and restored the original EN preference. No task/course/material records or credential settings were edited. The owner should additionally refresh and confirm the correction on their own Windows Chrome device.
+- Checkpoint delivery: the local work-branch commit is ready, but the first push failed because GitHub write authentication was unavailable to the Git client. A format-patch can recover these three documentation changes on the verified base; check remote state and avoid duplicating the checkpoint.
+- Next: no incomplete implementation in UI-006. Keep Folio and all existing features. This documentation-only checkpoint is not a feature release; its own branch/head checks must be verified separately if pushed. Await explicit owner authorization for the next task. AI-001 (independent bilingual RAG evaluation) and SEC-001 (security/validation audit) are P0 backlog candidates; do not begin either implicitly.
+
+---
+
+## Historical implementation checkpoint — UI-006 (Vietnamese font correction)
 
 **Date:** 2026-12-26 · **Status:** IMPLEMENTED — browser CI and deployment verification pending. **Branch:** `work/UI-006-vietnamese-font`. **Base:** `06ba08426f2c51a9d3377d88f548189c50a6a748` (Handoff CI 51897910271, UI CI 51897910382 PASS).
 

@@ -12,6 +12,7 @@ At base commit `3dbf6458aaf1e658b73fc0084b861b28797a6d1f`, the application was v
 
 - Folio 2.0 academic editorial design system is active across eight pages; UI-004 is DONE, with responsive paper/forest light/dark themes and CSS 3D flashcards. UI-003 Orbital Focus is historical. See `docs/UI_UX_GUIDELINES.md` for design and UI verification standards.
 - UI-005 bilingual English/Vietnamese display preference is active; all eight views, labels, dialogs and dates localized. Existing source content, records and provider responses retain original language. Verified release 6d33206, 153 tests and 160 Chrome combinations, live language switching and persistence.
+- UI-006 Vietnamese font correction is DONE at main `e3b6c5a`: local 155 tests/build, exact handoff/browser CI and Vercel success; production CSS/JS/Lora binary match the release; independently verified eight Vietnamese routes and language preference persistence. Owner Windows Chrome confirmation remains recommended. See HANDOFF for evidence.
 - Local-first course/task/grade/study planner, searchable notes, quiz, flashcards and practice history.
 - Hybrid academic and personal-excerpt retrieval with source references; optional managed or bring-your-own-key Workers AI.
 - No account synchronization, PDF/DOCX binary parsing, distributed quota, or backend student database in the existing release.
