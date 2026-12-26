@@ -2,6 +2,10 @@
 
 Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
 
+## 2026-12-26 — SEC-001, agent security hardening (review branch)
+
+- Bound streamed API request and upstream JSON, preserve split UTF-8 in local HTTP, reject cross-site metadata, enforce schema and intent gates, add process-local rate/concurrency caps, bind normalized proposal to approval and add 17 regression tests. No release or live provider claim; see security audit.
+
 ## 2026-12-26 — AI-001, independent retrieval benchmark
 
 - Added frozen paired Vietnamese/English holdout with 76 academic prompts across 19 subjects and 16 negatives, offline and opt-in live retrieval evaluation, per-language/subject metrics and misses, and regression tests. Offline results recorded; live hybrid remains blocked on authorized provider credentials. No runtime ranking, API, UI, corpus, index or dependency changes.
