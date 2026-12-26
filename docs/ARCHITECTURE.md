@@ -11,6 +11,7 @@ UniAgent AI is a dependency-free, local-first browser application with an option
 | Tool schemas | `lib/agent.js`, `lib/precise.js`, `lib/practice-bank.js` | Agent tool definitions, exact proposals, authored practice bank |
 | Academic RAG | `public/knowledge*.js`, `lib/semantic.js`, `lib/vectors/` | Public knowledge, source registry, lexical/BM25 and vector retrieval, BGE-M3 metadata/hash validation |
 | Tooling | `scripts/rebuild-index.mjs`, `scripts/handoff.mjs` | Rebuild corpus vectors (authorized provider credentials required); local handoff status report (no credentials required) |
+| RAG evaluation (dev only) | `scripts/eval-rag.mjs`, `tests/rag-holdout.mjs`, `docs/RAG_EVALUATION.md` | Frozen bilingual holdout, offline lexical/gated scoring and opt-in fresh BGE-M3 hybrid scoring; no workspace data or normal runtime dependency |
 | Verification | `tests/*.test.mjs`, `.github/workflows/handoff.yml` | Unit/regression tests, build validation and automatic handoff report |
 | Hosting | `server.mjs`, `vercel.json` | Local HTTP server, production static hosting and serverless function configuration |
 
