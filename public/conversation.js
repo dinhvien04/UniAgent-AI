@@ -1,15 +1,15 @@
 // Shared, bounded conversation interpretation. No prior assistant/user string grants authority.
 export const foldText=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').replace(/[đĐ]/g,'d').toLowerCase();
-const polite=/^(?:(?:hay|please|can you|could you|would you|i want to|i need to|ban co the|ban|giup (?:toi|tao|minh|tui|em)|(?:toi|tao|minh|tui|em) (?:muon|can|nho ban)|cho (?:toi|tao|minh|tui|em))\s+)+/;
+const polite=/^(?:(?:hay|please|can you|could you|would you|i want to|i need to|ban co the|ban|giup (?:toi|tao|minh|tui|em|t|mk)|(?:toi|tao|minh|tui|em|t|mk) (?:muon|can|nho ban)|cho (?:toi|tao|minh|tui|em|t|mk))\s+)+/;
 const verbs='tao|them|lap|len|dat|doi|sua|cap nhat|chinh|xoa|bo|huy|hoan thanh|danh dau|mo lai|hoc xong|lam xong|chuyen|dich|ghi|luu|mo|bat|tat|xuat|nhac|generate|create|add|edit|update|delete|remove|complete|reopen|mark|move|reschedule|log|set|open|switch|export|make|schedule|build|change|record|go to|plan|finish';
 const imperative=new RegExp('^(?:'+verbs+')\\b');
 export function maskedText(prompt){
  return foldText(prompt).replace(/[’‘]/g,"'").replace(/"[^"]*"|“[^”]*”|`[^`]*`/g,m=>' '.repeat(m.length)).replace(/(^|\s)'[^'\n]+'(?=\s|[.,!?;:]|$)/g,m=>' '.repeat(m.length));
 }
 export function normalizeCommand(prompt){
- let q=maskedText(prompt).trim().replace(polite,'').replace(/^(tao|them|sua|xoa|doi|luu|ghi)\s+(?:cho|giup)\s+(?:toi|tao|minh|tui|em)\s+/, '$1 ');
+ let q=maskedText(prompt).trim().replace(polite,'').replace(/^(tao|them|sua|xoa|doi|luu|ghi)\s+(?:cho|giup)\s+(?:toi|tao|minh|tui|em|t|mk)\s+/, '$1 ');
  // Abbreviations are expanded only in explicit command context, not general prose.
- q=q.replace(/^(tao|them|sua|xoa|doi|hoan thanh|danh dau|mo lai|luu|ghi)\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em)\s+)?(?:(?:1|mot|new|moi)\s+)?(cv|bt|nv|tl|fc)\b/,(_,v,n)=>v+' '+({cv:'cong viec',bt:'bai tap',nv:'nhiem vu',tl:'tai lieu',fc:'flashcard'}[n]));
+ q=q.replace(/^(tao|them|sua|xoa|doi|hoan thanh|danh dau|mo lai|luu|ghi)\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em|t|mk)\s+)?(?:(?:1|mot|new|moi)\s+)?(cv|bt|nv|tl|fc)\b/,(_,v,n)=>v+' '+({cv:'cong viec',bt:'bai tap',nv:'nhiem vu',tl:'tai lieu',fc:'flashcard'}[n]));
  return q;
 }
 export function unsafeActionText(prompt){
@@ -19,7 +19,14 @@ export function unsafeActionText(prompt){
  return /\b(?:no tools|without tools|only (?:answer|explain)|(?:do not|don't|dont|never|dung|(?:khong|ko|k)(?: (?:duoc|can|muon|nen))?)\s+(?:tao|them|lap|sua|doi|xoa|goi|luu|ghi|mo|bat|tat|xuat|create|add|edit|update|delete|remove|call|invoke|change|set|open|switch|export|generate|make|log|complete|reopen|mark|move|reschedule))\b/.test(m)
    ||/^(?:neu|gia su|if|suppose|imagine|the note says|tai lieu ghi|vi du:)\b/.test(m.trim());
 }
-// Only split when a separator is followed by a new command. Quoted names are opaque.
+// Quoted titles are opaque to clause splitting.
+// Separate explicit independent questions as well as commands. A conjunction within
+// a title is not enough by itself: require question syntax or a strong delimiter.
+const readRequest=/^(?:cho (?:toi |minh )?biet|biet|liet ke|giai thich|phan biet|so sanh|tinh gpa|explain|describe|compare|list|show|what|how many|how long|why|bao nhieu|(?:toi|tao|minh|tui|t|mk) (?:co |da hoc )?bao (?:nhieu|lau)|(?:hom nay|hnay|ngay mai|ng mai|nmai|hom qua|today|tomorrow) (?:toi |tao |minh )?(?:co |da hoc )?bao (?:nhieu|lau)|(?:gpa|diem) (?:hien tai|current))\b/;
+const explicitQuestion=/\b(?:bao nhieu|bao lau|la gi|the nao|how many|how long|what is|why)\b/;
+export function dependentAction(prompt){
+ return /\b(?:vua (?:tao|them|luu)|moi (?:tao|them|luu) [a-z]|task do|tai lieu do|mon do|viec do|cai do|just (?:created|added|saved)|newly (?:created|added)|that (?:task|course|material)|the (?:new|previous) (?:task|course|material)|(?:it|them) (?:to|as))\b/.test(maskedText(prompt));
+}
 export function commandClauses(prompt){
  const raw=String(prompt??'').normalize('NFC').trim(),mask=maskedText(raw);
  if(mask.length!==raw.length)return [raw];
@@ -27,7 +34,8 @@ export function commandClauses(prompt){
  const sep=/(?:[;\n]+|,\s*|\s+(?:va sau do|dong thoi|sau do|tiep theo|roi|va|and then|then|and)\s+)/g;
  for(const m of mask.matchAll(sep)){
   const end=m.index+m[0].length;
-  if(!imperative.test(normalizeCommand(raw.slice(end))))continue;
+  const next=normalizeCommand(raw.slice(end));
+  if(!imperative.test(next)&&!(readRequest.test(next)&&(/[;\n]/.test(m[0])||explicitQuestion.test(next))))continue;
   const part=raw.slice(from,m.index).trim();if(!part)continue;
   parts.push(part);from=end;
  }
@@ -55,7 +63,7 @@ const TOPIC_FOLLOWUP=/^(?:(?:hay |giup toi |please )?(?:cho (?:toi |minh )?)?vi 
 const NON_TOPIC=/^(?:hi|hello|hey|xin chao|chao|alo|thanks|thank you|cam on|ok|oke|yes|no|vang|duoc|do it|go ahead|lam di|tiep tuc)$/;
 const ACTION_OR_META=/^(?:(?:please|can you|could you|would you|i want you to|toi muon|ban hay|hay|giup (?:toi|tao|minh))\s+)*(?:tao|them|lap|doi|sua|xoa|bo|huy|luu|ghi|mo|bat|tat|xuat|dich|tom tat|create|add|edit|update|delete|remove|save|log|open|switch|export|generate|translate|summarize|do not|don't|never|dung|khong)\b/;
 export function isTopicFollowup(prompt){return TOPIC_FOLLOWUP.test(normalized(prompt))||referential.test(foldText(prompt).trim());}
-const DATE='day after tomorrow|hom nay|ngay mai|hom sau|ngay kia|hom kia|hom qua|today|tomorrow|yesterday|\\d{4}-\\d{2}-\\d{2}';
+const DATE='day after tomorrow|hom nay|hnay|ngay mai|ng mai|nmai|hom sau|ngay kia|hom kia|hom qua|today|tomorrow|yesterday|\\d{4}-\\d{2}-\\d{2}';
 const DATE_FOLLOWUP=new RegExp('^(?:con |the |va |and |what about |how about )?(?:the )?('+DATE+')(?: thi sao| the nao| nua)?$');
 export function dateFollowup(prompt){return normalized(prompt).match(DATE_FOLLOWUP)?.[1]??null;}
 

@@ -11,6 +11,8 @@ Owner-authorized UI workstream · Folio 2.0 · UI-007 · 2026-12-26 (Asia/Saigon
 
 - While UI testing was running, main advanced to RAG workstream commit `30505114535d7c7e847b86c9d69c8f8303a1c545`. The changed paths are disjoint; reapplied only UI files/log on top of that commit without modifying RAG code.
 
+- AI workstream also advanced main to `7d927664df5b6b271be0514626681e30fe49f3e6`. Its paths are disjoint from UI; repeated integration on top of it to test chat behavior without modifying AI code.
+
 ## Change set
 
 - `public/app.js` and `public/design-system.css`: conversation-first desktop layout, responsive mobile stack; compact header and welcome, explicit draft-only starter questions, author labels, differentiated provenance and sources, visible processing/error states. Each proposal has a separately labeled pending/applied/dismissed state; action handlers still call the existing validation/apply functions.
@@ -24,8 +26,13 @@ Owner-authorized UI workstream · Folio 2.0 · UI-007 · 2026-12-26 (Asia/Saigon
 
 - `npm test`: 235/235 passed locally; `npm run build`: passed; `git diff --check`: passed.
 - Integrated base 3050511: 245/245 local tests and build passed; staged path list contains only the five UI source/test files and this worklog.
+- Integrated AI + RAG base 7d92766: 258/258 local tests, build and whitespace checks passed. Reused exactly the tested UI source/test changes.
 - Browser-only checkpoint `fb1f7e0e43b16c7742711e78a08b71f85d7dc9aa` on `work/UI-007-browser-checkpoint` because the local environment lacks a Chromium binary. No PR or production publication for the checkpoint. Exact [Chromium run](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51955408781); [handoff run](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51955408745).
 - Chromium checkpoint: PASS — 160 combinations (8 views × 5 viewport sizes × 2 languages × 2 themes), two desktop/mobile workflows, offline HTML smoke, Lora NFC/NFD shaping, no JavaScript errors. Handoff CI PASS. Reviewed actual desktop Vietnamese Light, mobile Vietnamese Dark and desktop/mobile pending-approval screenshots in the browser artifact. No horizontal overflow in the tested matrix.
+
+- RAG-integrated checkpoint `973157163c78207cff4108a816add630c72ddfec`: [browser run PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51955626628), [handoff run PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51955626643).
+- Final all-streams checkpoint `efae08803caca93fed3c5d8b8aa6b34a7a24a6d1`: [browser run PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51955749707), [handoff run PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51955749692). Both starter questions verified against the current local workspace in English and Vietnamese. Only this log is updated after those tests; the code/tree content of the five UI paths is identical to the tested checkpoint.
+- Release: owner-authorized direct fast-forward to main after browser acceptance. Check [main Actions](https://github.com/dinhvien04/UniAgent-AI/actions), [production](https://uniagent-ai-mu.vercel.app/#assistant), and exact commit deployment status for current release verification.
 
 ## Limitations / next steps
 
