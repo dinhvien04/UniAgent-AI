@@ -31,3 +31,20 @@ test('redesign adds no production dependency or remote rendering requirement',()
  assert.doesNotMatch(contents('public/design-system.css'),/@import|url\(\s*['"]?https?:/);
  assert.match(contents('vercel.json'),/script-src 'self'/);
 });
+
+test('Orbital Focus uses actual workspace facts, selected controls and a mobile agenda',()=>{
+ const app=contents('public/app.js'),css=contents('public/design-system.css');
+ assert.match(app,/due\.length\+' '\+\(due\.length===1/);
+ assert.match(app,/role="group" aria-label="Filter tasks"/);
+ assert.match(app,/aria-pressed="'\+\(taskFilter===k\)/);
+ assert.match(app,/aria-label="Appearance"/);
+ assert.match(app,/day-heading/);assert.match(app,/day-items/);
+ assert.match(css,/\.calendar-week \{grid-template-columns:1fr;min-width:0/);
+ assert.match(app,/max-width: 900px/);
+});
+test('new static action icons and dialog labels are accessible',()=>{
+ for(const name of ['inbox','info','edit','trash','file','upload','close','chevron-left','chevron-right'])assert.match(icon(name),/^<svg[^>]*aria-hidden="true"[^>]*>/);
+ assert.match(contents('public/index.html'),/aria-labelledby="modal-title"/);
+ assert.match(contents('public/app.js'),/id="modal-title"/);
+ assert.match(contents('public/app.js'),/aria-label="Import backup"/);
+});

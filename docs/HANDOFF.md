@@ -1,12 +1,23 @@
 # Contributor handoff — UniAgent AI
 
 **Last checkpoint:** 2026-12-26  
-**Task:** UI-002 — Portable frontend design skills (see current checkpoint below)  
-**Status:** IMPLEMENTED (documentation and test only); verify exact CI for this commit. Earlier UI-001 release acceptance is preserved below.  
-**Base commit:** `150f6f35accaf5e239225cebb6deb10b46254ef5`  
-**Tested code commit:** `8ba70170690c85e791b2bd03e03db7a682fae290` on `work/UI-001-orbital-workspace`; final release checkpoint is documentation-only. Confirm main ref and production before continuing.
+**Task:** UI-003 — Orbital Focus (owner-authorized all-view refinement)  
+**Status:** IMPLEMENTED — local tests/build/handoff passed; browser CI, visual review and release verification pending.  
+**Base:** `57dd95fbc92a35cf3c9021f5f91a7111f035cea3` · `main`  
+**Work branch:** `work/UI-003-orbital-refinement`
 
-## Current checkpoint — UI-002 (2026-12-26)
+## Current checkpoint — UI-003
+
+- Owner authorized a comprehensive UI refinement and release only after successful verification. Inspected the existing production dashboard, assistant, tasks, planner, courses, library, practice, and settings. Existing hero consumed substantial vertical space, competing buttons and equal-elevation cards obscured hierarchy, controls needed larger targets, and the weekly grid needed a mobile reading mode.
+- Chosen composition: Orbital Focus keeps navy/violet tokens and original 25 KB orbital artwork; prioritizes student deadlines/progress rather than a promotional hero. TypeUI fundamentals and Bento/Spacious, Clean/Professional/Enterprise, Agentic/Minimal, Cosmic/Perspective techniques were applied under `DESIGN.md` and `skills/uniagent-ui/SKILL.md`, without external branding or dependencies.
+- Implemented compact data-driven hero; grouped metrics; accessible filter counts, icon actions, mobile day agenda, conversation-led assistant/context list, readable library cards, practice feedback and settings controls; responsive navigation drawer at 900px; explicit selected states, touch targets, reduced motion; retained CSS 3D flashcards. Preserved `uniagent-workspace-v1` and all action IDs, validated proposal/apply handlers, core/AI/API/provider/index/corpus and production security config.
+- Changed `public/app.js`, `public/index.html`, `public/ui.js`, `public/design-system.css`, `scripts/ui-smoke.mjs`, `tests/ui-contract.test.mjs`, `DESIGN.md`, `docs/UI_UX_GUIDELINES.md`, `docs/TASKS.md`, `docs/CHANGELOG.md`, `docs/PROJECT_STATUS.md`, this handoff. No changes to credentials, production dependencies or storage schema.
+- Baseline exact `57dd95f`: 146/146 unit tests, build and both GitHub Actions green ([handoff](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51888805019), [browser](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51888805062)); Vercel status success, production public route inspected. UI-002 accepted. Local baseline and updated tests/build/handoff passed. Local Chromium wrapper lacked its executable; official Playwright download was blocked (403), so real browser gate will run on isolated GitHub Actions branch, not `main`. Smoke expanded to five viewport sizes, light/dark and two workflow suites including persistence/plan preview/mock proposal approval. No live provider inference asserted.
+- Next: inspect exact work branch Handoff CI and browser smoke, fix any failures, inspect real screenshots from artifact, release to main only after verified success, confirm latest CI and Vercel commit status plus production route. Update this handoff with exact evidence; do not touch backlog or private data.
+
+## Prior UI-002 checkpoint (preserved)
+
+### UI-002 (2026-12-26)
 
 - Requested scope: research the publicly identifiable UI design skills shared by Neo Ngô, integrate reusable instructions into UniAgent AI and update the handoff for other authorized accounts. Main before this change: `d54c86db91106545db2d09533a3e1bec8b0a45f4`. Its [Handoff CI](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51883310740) and [UI browser smoke](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51883310747) both passed. The new commit's checks must be verified separately.
 - Added root `DESIGN.md` (real Orbital CSS tokens and component contracts), `skills/uniagent-ui/SKILL.md` (active project-specific agent workflow), `skills/README.md` (sources, conflict rules and task-to-reference mapping), five original TypeUI fundamentals plus overview, nine generic style instruction files and the entire 67-entry upstream catalog index. Added local MIT licenses and pinned source revisions; external examples are optional references, not product requirements. The remaining catalog entries are linked, not locally copied/activated. No runtime dependency, product code, CSS, API, credentials or deployment configuration changed.

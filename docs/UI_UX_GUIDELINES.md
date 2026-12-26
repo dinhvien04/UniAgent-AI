@@ -1,5 +1,5 @@
 # UniAgent AI — Orbital Workspace
-Version 1.1 · 2026-12-26 · Applies to all eight workspace views.
+Version 1.2 · 2026-12-26 · Applies to all eight workspace views.
 
 For design and implementation, also load the [project design specification](../DESIGN.md) and [UniAgent UI skill](../skills/uniagent-ui/SKILL.md). See the [reference library](../skills/README.md) for curated TypeUI fundamentals and styles; use techniques only, retain current tokens and visual identity.
 
@@ -28,7 +28,7 @@ Use existing semantic variables rather than new ad hoc colors.
 - Type: Inter if installed; Segoe UI/system-ui fallback. No remote fonts. Body 14px, page titles 27–38px, section titles 20px, notes and helper labels 11–13px. Use one H1 per view.
 - Spacing: base 4px; favor 8, 12, 16, 20, 24, 32px. Cards 16–20px corner radius; buttons 10–12px; keep shadows subtle except interactive elevation.
 - Navigation: navy vertical rail, selected route with visible highlight, labeled icons. Mobile drawer uses a scrim, Escape dismissal and inert hidden navigation.
-- Dashboard: primary hero and CTA, computed metrics, imminent deadlines, study activity, recent records. Avoid ornamental content in operational pages.
+- Dashboard: compact actionable Orbital Focus hero, grouped computed metrics, imminent deadlines, study activity with values, and course progress. Avoid duplicated primary actions. Avoid ornamental content in operational pages.
 - Assistant: conversation dominates; action proposals are distinct and require explicit approval. Clearly identify local vs configured AI, sources and fallback. Never represent local retrieval as LLM inference.
 - Tasks/calendar/courses/library: preserve editing, deletion safeguards, search, filters, local persistence and readable dense layouts; a calendar may scroll inside its own container.
 - Practice: both flashcard faces, visible quiz feedback and review history. Settings: explain local data and session-only credentials.
@@ -42,7 +42,7 @@ The hero has an original AI-generated orbital sculpture (480px WebP, under 100 K
 
 - Target WCAG 2.2 AA contrast: 4.5:1 normal text, 3:1 large text and meaningful controls; test actual rendered state before declaring conformance.
 - Keep focus visible, use real controls with keyboard access, retain labels, dialog semantics, and text states in addition to color. Aim for 44px touch targets for main actions.
-- Desktop wide (>1200px): four metric cards; tablet (761–1200px): two cards and stacked content as needed; mobile (≤760px): drawer, touch controls and one-column reading layout. Validate at 390px and 1440px at minimum; extend to 320px, tablet and zoom as time allows.
+- Desktop wide (>1200px): four metrics in one grouped panel; tablet and smaller desktop: 2 × 2 metrics and responsive content. Use a drawer at ≤900px, one-column mobile at ≤760px, and a vertical seven-day agenda on mobile. Validate 320px, 390px, 768px, 1024px and 1440px in both themes; extend to zoom for affected surfaces.
 - Long academic text must wrap; no viewport-wide horizontal overflow. Avoid truncating essential feedback. Empty/loading/error states should be useful.
 
 ## Security and performance

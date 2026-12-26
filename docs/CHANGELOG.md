@@ -2,6 +2,10 @@
 
 Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
 
+## 2026-12-26 — UI-003, Orbital Focus
+
+- Refined all eight views using the existing Orbital identity and relevant TypeUI fundamentals/styles: data-led dashboard, grouped metrics, concise operational lists, mobile agenda, conversation-first assistant, improved library/practice/settings and shared accessible controls. Retained local artwork, CSS depth and reduced motion; no runtime dependencies, data schema, RAG or server changes. Extended browser coverage to five screen sizes and two themes, including approval, persistence, and mock-provider proposals.
+
 ## 2026-12-26 — UI-002, portable UI/UX skills
 
 - Added root DESIGN.md, a project-specific Markdown skill, curated MIT-licensed TypeUI fundamentals and nine style references, and the complete 67-entry upstream catalog index. Documented sources, precedence, optional ThreeUI research and access limits. Linked the workflow from contributor instructions and handoff; added a documentation regression test. No app code, provider configuration or runtime dependencies changed.

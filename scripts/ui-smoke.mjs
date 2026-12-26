@@ -24,7 +24,8 @@ async function screenshot(p,name){if(screens)await p.screenshot({path:screens+'/
 try{
   for(let i=0;i<80;i++){try{if((await fetch(base+'/')).ok)break}catch{}await new Promise(r=>setTimeout(r,150))}
   browser=await chromium.launch({headless:true,executablePath:path,args:['--no-sandbox']});
-  for(const [name,viewport] of [['desktop',{width:1440,height:1000}],['mobile',{width:390,height:844}]]){
+  for(const [name,viewport] of [['desktop',{width:1440,height:1000}],['tablet-landscape',{width:1024,height:768}],['tablet-portrait',{width:768,height:1024}],['mobile',{width:390,height:844}],['small-mobile',{width:320,height:700}]]){
+    const drawer=viewport.width<=900, fullWorkflow=name==='desktop'||name==='mobile';
     const ctx=await browser.newContext({viewport});
     const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
     await view(p,'dashboard');
@@ -36,12 +37,16 @@ try{
         assert.equal(await p.locator('body').evaluate(el=>el.classList.contains('theme-dark')),theme==='dark');
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,name+' '+theme+' '+v+' overflows');
         assert.equal(await p.locator('[data-view="'+v+'"]').getAttribute('aria-current'),'page');
-        if(name==='mobile'&&v==='dashboard'){const content=await p.locator('.hero-content').boundingBox(),art=await p.locator('.hero-art').boundingBox();assert.ok(art.height>=150 && art.y>=content.y+content.height,'mobile hero artwork must not overlap CTA');}
-        if(v==='dashboard'||v==='assistant')await screenshot(p,name+'-'+theme+'-'+v);
+        if(viewport.width<=760&&v==='dashboard'){const content=await p.locator('.hero-content').boundingBox(),art=await p.locator('.hero-art').boundingBox();assert.ok(art.height>=150 && art.y>=content.y+content.height,'mobile hero artwork must not overlap CTA');}
+        if(viewport.width<=760&&v==='calendar')assert.ok(await p.locator('.calendar-week').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile agenda must not scroll horizontally');
+        if(v==='dashboard')assert.equal(await p.locator('#app .hero h2').count(),1);
+        if(v==='tasks')assert.equal(await p.locator('.chip[aria-pressed=true]').count(),1);
+        if(v==='settings')assert.equal(await p.locator('.theme-option[aria-pressed=true]').count(),1);
+        if(fullWorkflow||v==='dashboard'||v==='calendar')await screenshot(p,name+'-'+theme+'-'+v);
       }
     }
     await p.locator('#theme').click();
-    if(name==='mobile'){
+    if(drawer){
       await p.locator('#menu').click();
       assert.equal(await p.locator('#menu').getAttribute('aria-expanded'),'true');
       await p.keyboard.press('Escape');
@@ -49,12 +54,18 @@ try{
       await p.locator('#menu').click();await p.locator('[data-view="dashboard"]').click();
       assert.equal(await p.locator('#menu').getAttribute('aria-expanded'),'false');
       await p.locator('#app[data-page="dashboard"]').waitFor();
-      await p.locator('#menu').click();await p.locator('#nav-scrim').click({position:{x:380,y:400}});
+      await p.locator('#menu').click();await p.locator('#nav-scrim').click({position:{x:viewport.width-5,y:Math.min(400,viewport.height-5)}});
       assert.equal(await p.locator('#menu').getAttribute('aria-expanded'),'false');
     }
+    if(!fullWorkflow){await ctx.close();console.log('PASS '+name+': 8 views × 2 themes, responsive navigation');continue;}
     await view(p,'tasks');await click(p,'new-task');await p.locator('#f-title').fill('UI smoke task');await submit(p);
     const row=p.locator('.task-row').filter({hasText:'UI smoke task'});await row.waitFor();await row.locator('[data-action="toggle-task"]').click();assert.equal(await row.locator('[data-action="toggle-task"]').getAttribute('aria-pressed'),'true');
+    await p.locator('[data-action="task-filter"][data-id="done"]').click();assert.equal(await p.locator('.chip[aria-pressed=true]').getAttribute('data-id'),'done');await row.waitFor();
+    await row.locator('[data-action="delete-task"]').click();await p.locator('#modal').waitFor();await p.getByRole('button',{name:'Cancel',exact:true}).click();await row.waitFor();
+    await p.reload();await row.waitFor();assert.equal(await row.locator('[data-action="toggle-task"]').getAttribute('aria-pressed'),'true');
     await view(p,'calendar');const week=await p.locator('.calendar-toolbar h2').textContent();await click(p,'next-week');assert.notEqual(await p.locator('.calendar-toolbar h2').textContent(),week);await click(p,'this-week');assert.equal(await p.locator('.calendar-toolbar h2').textContent(),week);
+    const taskCount=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('uniagent-workspace-v1')).tasks.length);
+    const before=await taskCount();await click(p,'new-plan');await p.locator('#f-topic').fill('Browser smoke plan');await p.locator('#modal-form button[type=submit]').click();await p.getByRole('heading',{name:'Review your plan'}).waitFor();assert.equal(await taskCount(),before,'preview must not mutate workspace');await p.locator('#modal-form button[type=submit]').click();await p.locator('#modal').waitFor({state:'hidden'});assert.ok(await taskCount()>before,'approved plan must persist');
     await view(p,'courses');await click(p,'new-course');await p.locator('#f-name').fill('UI smoke course');await p.locator('#f-code').fill('UI100');await p.locator('#f-grade').fill('4');await submit(p);await p.getByText('UI smoke course',{exact:true}).waitFor();
     await view(p,'library');await p.locator('#doc-search').fill('Blockchain');await p.getByText('Blockchain fundamentals (sample)',{exact:true}).waitFor();await p.locator('#knowledge-search').fill('blockchain');assert.ok(await p.locator('.knowledge-note').count()>0);
     await view(p,'review');await click(p,'new-practice');await submit(p);await p.locator('.flashcard').waitFor();assert.equal(await p.locator('.flashcard').getAttribute('aria-pressed'),'false');await click(p,'flip');assert.equal(await p.locator('.flashcard').getAttribute('aria-pressed'),'true');assert.equal(await p.locator('.flash-back').getAttribute('aria-hidden'),'false');await screenshot(p,name+'-flashcard');await click(p,'quiz-answer');assert.ok(await p.locator('.quiz-option.correct').count());await click(p,'flash-known');
@@ -62,11 +73,15 @@ try{
     // Always set local session explicitly, including when managed mode is configured.
     await view(p,'settings');await p.locator('#mode').selectOption('local');await p.locator('#ai-form button[type=submit]').click();
     // In-app navigation keeps the configured session, unlike a page reload.
-    if(name==='mobile')await p.locator('#menu').click();await p.locator('[data-view="assistant"]').click();
+    if(drawer)await p.locator('#menu').click();await p.locator('[data-view="assistant"]').click();
     await p.locator('#prompt').fill('What is my GPA?');await p.locator('#chat-form button[type=submit]').click();await p.locator('.chat-message.assistant').nth(1).waitFor();assert.match(await p.locator('.chat-message.assistant').nth(1).textContent(),/GPA/i);
+    // Mock only the server response: exercise real preview and approval logic without live keys/cost.
+    await p.route('**/api/agent',async route=>{if(route.request().method()!=='POST')return route.continue();await route.fulfill({json:{reply:'Sample test proposal',actions:[{name:'create_task',title:'Browser approved task',courseId:'',date:new Date().toISOString().slice(0,10),priority:'medium',minutes:15}]}})});
+    await view(p,'settings');await p.locator('#mode').selectOption('byok');await p.locator('#f-accountId').fill('0'.repeat(32));await p.locator('#f-token').fill('mock-test-token-not-a-secret');await p.locator('#ai-form button[type=submit]').click();
+    if(drawer)await p.locator('#menu').click();await p.locator('[data-view="assistant"]').click();const prior=await taskCount();await p.locator('#prompt').fill('Create a task for revision');await p.locator('#chat-form button[type=submit]').click();await p.locator('.action-card').last().waitFor();assert.equal(await taskCount(),prior);await p.locator('.action-card [data-action="apply-action"]').last().click();await p.getByRole('button',{name:'✓ Applied',exact:true}).waitFor();assert.equal(await taskCount(),prior+1);
     await p.emulateMedia({reducedMotion:'reduce'});await view(p,'review');assert.equal(await p.locator('.flashcard-inner').evaluate(el=>getComputedStyle(el).animationName),'none');
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
     await ctx.close();console.log('PASS '+name+': 8 views × 2 themes, workflows, reduced motion, navigation');
   }
-  assert.deepEqual(errors,[]);console.log('PASS browser: 32 view/theme combinations; 2 workflow suites; no JS errors');
+  assert.deepEqual(errors,[]);console.log('PASS browser: 80 view/theme combinations; 2 workflow suites; no JS errors');
 }finally{await browser?.close();child?.kill()}

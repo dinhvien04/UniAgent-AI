@@ -10,7 +10,7 @@ At base commit `3dbf6458aaf1e658b73fc0084b861b28797a6d1f`, the application was v
 
 ## Current capabilities and boundaries
 
-- Orbital Workspace design system and CSS 3D interactions; see `docs/UI_UX_GUIDELINES.md` for design and UI verification standards.
+- Orbital Workspace design system and CSS 3D interactions; UI-003 Orbital Focus refinement is tracked in the task queue; see `docs/UI_UX_GUIDELINES.md` for design and UI verification standards.
 - Local-first course/task/grade/study planner, searchable notes, quiz, flashcards and practice history.
 - Hybrid academic and personal-excerpt retrieval with source references; optional managed or bring-your-own-key Workers AI.
 - No account synchronization, PDF/DOCX binary parsing, distributed quota, or backend student database in the existing release.

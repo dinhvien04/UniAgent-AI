@@ -17,7 +17,7 @@
   <aside class="sidebar" id="sidebar">
     <a class="brand" href="#dashboard" aria-label="UniAgent home"><span class="brand-mark" data-icon="spark"></span><span>UniAgent<span class="brand-ai"> AI</span><small>Academic workspace</small></span></a>
     <div class="nav-label">WORKSPACE</div>
-    <nav id="nav">
+    <nav id="nav" aria-label="Workspace">
       <button data-view="dashboard" class="active"><span class="nav-icon" data-icon="overview"></span>Overview</button>
       <button data-view="assistant"><span class="nav-icon sparkle" data-icon="spark"></span>AI Assistant</button>
       <button data-view="tasks"><span class="nav-icon" data-icon="tasks"></span>Tasks<span class="nav-count" id="nav-count"></span></button>
@@ -27,17 +27,17 @@
       <button data-view="review"><span class="nav-icon" data-icon="review"></span>Practice &amp; review</button>
     </nav>
     <div class="nav-label tools-label">PREFERENCES</div>
-    <nav><button data-view="settings"><span class="nav-icon" data-icon="settings"></span>Settings &amp; data</button></nav>
+    <nav aria-label="Preferences"><button data-view="settings"><span class="nav-icon" data-icon="settings"></span>Settings &amp; data</button></nav>
     <div class="sidebar-bottom"><div class="status-indicator"><span class="dot"></span><div><strong id="mode-label">Local workspace</strong><small id="mode-sub">Saved on this device</small></div></div><div class="profile"><div class="avatar" data-icon="courses"></div><div><strong>Student workspace</strong><small>On this device</small></div></div></div>
   </aside>
   <button class="nav-scrim" id="nav-scrim" aria-label="Close menu" tabindex="-1" hidden></button>
   <main class="main">
-    <header class="topbar"><div class="top-left"><button class="icon-btn hamburger" id="menu" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button><span class="breadcrumb">Workspace <span>/</span> <strong id="crumb">Overview</strong></span></div><div class="top-actions"><button class="top-date" id="today"></button><button class="icon-btn" id="theme" aria-label="Switch to dark mode" aria-pressed="false" data-icon="moon"></button><button class="button primary small" id="quick-task">＋ New task</button></div></header>
+    <header class="topbar"><div class="top-left"><button class="icon-btn hamburger" id="menu" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button><span class="breadcrumb"><span class="breadcrumb-prefix">Workspace <span>/</span></span> <strong id="crumb">Overview</strong></span></div><div class="top-actions"><button class="top-date" id="today"></button><button class="icon-btn" id="theme" aria-label="Switch to dark mode" aria-pressed="false" data-icon="moon"></button><button class="button primary small" id="quick-task"><span class="button-icon" data-icon="plus"></span> New task</button></div></header>
     <div id="app" tabindex="-1"></div>
     <footer class="footer">UniAgent AI <span>·</span> Built for Cosmo Hacks 2026 <span>·</span> <a href="https://github.com/dinhvien04/UniAgent-AI" target="_blank" rel="noopener noreferrer">Source code ↗</a></footer>
   </main>
 </div>
-<dialog id="modal"><div id="modal-content"></div></dialog>
+<dialog id="modal" aria-labelledby="modal-title"><div id="modal-content"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
