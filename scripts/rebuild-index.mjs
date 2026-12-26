@@ -5,6 +5,7 @@ import {dirname,join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {KNOWLEDGE} from '../public/knowledge.js';
 import {CANDIDATE_KNOWLEDGE} from '../public/knowledge-candidate.js';
+import {EXPANSION_KNOWLEDGE} from '../public/knowledge-expansion.js';
 import {EMBEDDING_MODEL as model,DIMENSIONS as dimensions,embeddingText,embedText,vectorNorm} from '../lib/vectors/embedding.js';
 import shards from '../lib/vectors/index.js';
 const dest=fileURLToPath(new URL('../lib/vectors/',import.meta.url));
@@ -12,7 +13,7 @@ const hash=s=>createHash('sha256').update(s).digest('hex');
 const BATCH_SIZE=8,SHARD_SIZE=24;
 
 export function planIndex(notes,existing,{full=false}={}){
- const cached=new Map();
+ const cached=new Map(),byHash=new Map();
  for(const s of existing){
   if(s.model!==model||s.dimensions!==dimensions||!Array.isArray(s.ids)||!Array.isArray(s.hashes)||
     !s.ids.length||s.ids.length!==s.hashes.length||typeof s.base64!=='string')throw Error('Invalid existing shard metadata');
@@ -23,6 +24,9 @@ export function planIndex(notes,existing,{full=false}={}){
    if(typeof id!=='string'||!id||cached.has(id)||!(/^[a-f0-9]{64}$/).test(h)||!vector.some(x=>x!==0))
     throw Error('Invalid or duplicate existing vector');
    cached.set(id,{hash:h,vector});
+   // An ID-only rename does not change the exact model input. Reuse genuine
+   // bytes from the same model/hash rather than paying for a new embedding.
+   if(!byHash.has(h))byHash.set(h,vector);
   });
  }
  const ids=new Set();
@@ -34,7 +38,7 @@ export function planIndex(notes,existing,{full=false}={}){
   const text=embeddingText(note);
   if(!text.trim()||text.length>3200)throw Error('Invalid embedding input length');
   const digest=hash(text),old=cached.get(note.id);
-  return {id:note.id,text,hash:digest,vector:!full&&old?.hash===digest?old.vector:null};
+  return {id:note.id,text,hash:digest,vector:full?null:old?.hash===digest?old.vector:byHash.get(digest)??null};
  });
  if(!entries.length)throw Error('Cannot build an empty index');
  const pending=entries.filter(e=>!e.vector);
@@ -89,7 +93,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const flags=process.argv.slice(2);
   if(flags.some(x=>!['--plan','--full','--candidate'].includes(x))||new Set(flags).size!==flags.length||flags.includes('--candidate')&&!flags.includes('--plan'))
    throw Error('Usage: npm run index:rebuild -- [--plan] [--full] [--candidate (plan only)]');
-  const notes=flags.includes('--candidate')?[...KNOWLEDGE,...CANDIDATE_KNOWLEDGE]:KNOWLEDGE;
+  const notes=flags.includes('--candidate')?[...KNOWLEDGE,...CANDIDATE_KNOWLEDGE,...EXPANSION_KNOWLEDGE]:KNOWLEDGE;
   const full=flags.includes('--full');
   const summary=flags.includes('--plan')?planIndex(notes,shards,{full}).summary:
    await rebuildIndex(notes,shards,{full,account:process.env.CF_ACCOUNT_ID,token:process.env.CF_AI_TOKEN});

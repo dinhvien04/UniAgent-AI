@@ -11,6 +11,9 @@ import {cases, HOLDOUT_VERSION} from '../tests/rag-holdout.mjs';
 import {casesV2,HOLDOUT_VERSION_V2} from '../tests/rag-holdout-v2.mjs';
 import {casesV3,HOLDOUT_VERSION_V3} from '../tests/rag-holdout-v3.mjs';
 import {devV3} from '../tests/rag-dev-v3.mjs';
+import {casesV4,HOLDOUT_VERSION_V4} from '../tests/rag-holdout-v4.mjs';
+import {devV4} from '../tests/rag-dev-v4.mjs';
+import {lexicalAnalysisV4,hybridAnalysisV4} from '../lib/vectors/rag-v4.js';
 
 const docs = new Map(KNOWLEDGE.map(note => [note.id, note]));
 const ks = [1, 3, 8];
@@ -88,6 +91,7 @@ export function summarizeRankings(rows) {
     metrics['hit@'+k] = divide(positive.filter(r => r.firstRelevantRank !== null && r.firstRelevantRank <= k).length, n);
     metrics['recall@'+k] = divide(positive.reduce((sum, r) => sum +
       Object.values(r.targetRanks).filter(rank => rank !== null && rank <= k).length / r.targets.length, 0), n);
+    metrics['complete@'+k] = divide(positive.filter(r => Object.values(r.targetRanks).every(rank => rank !== null && rank <= k)).length,n);
   }
   metrics['mrr@8'] = divide(positive.reduce((sum, r) => sum + (r.firstRelevantRank ? 1/r.firstRelevantRank : 0), 0), n);
   const falsePositives = negative.filter(r => r.ids.length > 0);
@@ -115,10 +119,11 @@ function summarizePairs(rows) {
 }
 
 export function evaluateRag(dataset = cases, vectors = null) {
-  const v3=dataset===casesV3||dataset===devV3;
+  const v4=dataset===casesV4||dataset===devV4;
+  const v3=dataset===casesV3||dataset===devV3||v4;
   validateDataset(dataset);
   if (vectors !== null && !(vectors instanceof Map)) throw Error('Expected fresh query vectors');
-  const modes = ['lexical', 'gatedLegacyLexical', 'gatedLexical', 'experimentalLexical', ...(v3?['candidateLexicalV3']:[]), ...(vectors ? ['hybrid','experimentalHybrid',...(v3?['candidateHybridV3']:[])] : [])];
+  const modes = ['lexical', 'gatedLegacyLexical', 'gatedLexical', 'experimentalLexical', ...(v3?['candidateLexicalV3']:[]),...(v4?['candidateLexicalV4']:[]), ...(vectors ? ['hybrid','experimentalHybrid',...(v3?['candidateHybridV3']:[]),...(v4?['candidateHybridV4']:[])] : [])];
   const rows = dataset.map(c => {
     const {route, enabled} = gating(c);
     const lexical = searchKnowledge(c.query, {limit:maxK,history:[]});
@@ -129,6 +134,10 @@ export function evaluateRag(dataset = cases, vectors = null) {
       experimentalLexical: result(c,enabled?experimentalLexicalRank(c.query,{limit:maxK}):[],enabled?'experimental-lexical':'none')
     };
     if(v3)rankings.candidateLexicalV3=result(c,enabled?candidateLexicalRank(c.query,{limit:maxK}):[],enabled?'candidate-lexical-v3':'none');
+    if(v4){
+      const next=enabled?lexicalAnalysisV4(c.query,{limit:maxK}):{rows:[],coverage:'none',parts:[]};
+      rankings.candidateLexicalV4={...result(c,next.rows,enabled?'candidate-lexical-v4':'none'),coverage:next.coverage,parts:next.parts};
+    }
     if (vectors) {
       if (enabled && !vectorNorm(vectors.get(c.id))) throw Error('Missing or invalid fresh vector for ' + c.id);
       const ranked = enabled ? hybridRank(c.query, vectors.get(c.id), {limit:maxK,history:[]}) : {rows:[],strategy:'none',denseTop:null};
@@ -139,18 +148,23 @@ export function evaluateRag(dataset = cases, vectors = null) {
         const next=enabled?candidateHybridRank(c.query,vectors.get(c.id),{limit:maxK}):{rows:[],strategy:'none',denseTop:null};
         rankings.candidateHybridV3={...result(c,next.rows,next.strategy),denseTop:next.denseTop===null?null:round(next.denseTop)};
       }
+      if(v4){
+        const next=enabled?hybridAnalysisV4(c.query,vectors.get(c.id),{limit:maxK}):{rows:[],strategy:'none',denseTop:null,coverage:'none',parts:[]};
+        rankings.candidateHybridV4={...result(c,next.rows,next.strategy),denseTop:next.denseTop===null?null:round(next.denseTop),coverage:next.coverage,parts:next.parts};
+      }
     }
-    return {...c, category:c.targets.length ? docs.get(c.targets[0]).category : null, route, enabled, rankings};
+    return {...c, category:c.targets.length ? docs.get(c.targets[0]).category : null, categories:[...new Set(c.targets.map(id=>docs.get(id).category))], route, enabled, rankings};
   });
   const summaries = {};
   for (const mode of modes) {
     const flat = rows.map(({rankings, ...c}) => ({...c, ...rankings[mode]}));
     const byLanguage = Object.fromEntries(['vi','en'].map(lang => [lang, summarizeRankings(flat.filter(r => r.language === lang))]));
-    const byCategory = Object.fromEntries([...new Set(flat.map(r => r.category).filter(Boolean))].map(category =>
-      [category, summarizeRankings(flat.filter(r => r.category === category))]));
+    const byCategory = Object.fromEntries([...new Set(flat.flatMap(r => r.categories))].map(category =>
+      [category, summarizeRankings(flat.filter(r => r.categories.includes(category)))]));
     const byNegativeKind = Object.fromEntries([...new Set(flat.filter(r => !r.targets.length).map(r => r.kind))].map(kind =>
       [kind, summarizeRankings(flat.filter(r => r.kind === kind))]));
-    summaries[mode] = {overall:summarizeRankings(flat), byLanguage, byCategory, byNegativeKind, pairedHitsAt8:summarizePairs(flat)};
+    const byTargetCount={single:summarizeRankings(flat.filter(r=>r.targets.length===1)),multi:summarizeRankings(flat.filter(r=>r.targets.length>1))};
+    summaries[mode] = {overall:summarizeRankings(flat), byLanguage, byCategory, byNegativeKind, byTargetCount, pairedHitsAt8:summarizePairs(flat)};
   }
   const compare=(baseline,candidate)=>{
     const a=summaries[baseline].overall,b=summaries[candidate].overall;
@@ -167,16 +181,18 @@ export function evaluateRag(dataset = cases, vectors = null) {
       const check=(prefix,x,y,metrics)=>{
         for(const k of metrics)if(x[k]!==null&&y[k]!==null&&y[k]<x[k])regressions.push(prefix+k);
       };
-      const metrics=['hit@1','recall@3','recall@8','mrr@8','abstention'];
+      const metrics=['hit@1','recall@3','recall@8','mrr@8','abstention',...(candidate.endsWith('V4')?['complete@8']:[])];
       check('overall:',a.overall,b.overall,metrics);
       for(const lang of ['vi','en'])check(lang+':',a.byLanguage[lang],b.byLanguage[lang],metrics);
       for(const kind of Object.keys(a.byNegativeKind))check(kind+':',a.byNegativeKind[kind],b.byNegativeKind[kind],['abstention']);
+      if(candidate.endsWith('V4'))for(const group of ['single','multi'])check(group+':',a.byTargetCount[group],b.byTargetCount[group],['hit@1','recall@3','recall@8','complete@8']);
       return {baseline,candidate,status:regressions.length?'FAIL':'PASS',regressions};
     };
     candidateGates.push(strict('gatedLexical','candidateLexicalV3'));
     if(vectors)candidateGates.push(strict('hybrid','candidateHybridV3'));
+    if(v4){candidateGates.push(strict('gatedLexical','candidateLexicalV4'));if(vectors)candidateGates.push(strict('hybrid','candidateHybridV4'));}
   }
-  return {candidateGates,holdoutVersion:dataset===casesV3?HOLDOUT_VERSION_V3:dataset===devV3?'development-v3':dataset===casesV2?HOLDOUT_VERSION_V2:HOLDOUT_VERSION, datasetSha256:digest(JSON.stringify(dataset)), corpusVersion:KNOWLEDGE_VERSION,
+  return {candidateGates,holdoutVersion:dataset===casesV4?HOLDOUT_VERSION_V4:dataset===devV4?'development-v4':dataset===casesV3?HOLDOUT_VERSION_V3:dataset===devV3?'development-v3':dataset===casesV2?HOLDOUT_VERSION_V2:HOLDOUT_VERSION, datasetSha256:digest(JSON.stringify(dataset)), corpusVersion:KNOWLEDGE_VERSION,
     corpusSha256:digest(JSON.stringify(KNOWLEDGE)), indexSha256:digest(JSON.stringify(shards)), index:indexMetadata, cutoffs:ks, summaries, rows};
 }
 
@@ -189,12 +205,12 @@ export function formatReport(report) {
     '- Index SHA-256: '+report.indexSha256,
     '- Fresh query embeddings: '+(report.embeddingSource || 'not run'),
     '- Scoring: retrieval of hand-judged target notes, not generated-answer accuracy.', '',
-    '| Method | Language | N (+/−) | Hit@1 | Recall@3 | Recall@8 | MRR@8 | Negative abstention |',
-    '|---|---|---:|---:|---:|---:|---:|---:|'];
+    '| Method | Language | N (+/−) | Hit@1 | Recall@3 | Recall@8 | All targets@8 | MRR@8 | Negative abstention |',
+    '|---|---|---:|---:|---:|---:|---:|---:|---:|'];
   for (const mode of modes) {
     const summary = report.summaries[mode];
     for (const [lang,s] of Object.entries({all:summary.overall,...summary.byLanguage})) {
-      lines.push('| '+[mode,lang,s.positives+'/'+s.negatives,pct(s['hit@1']),pct(s['recall@3']),pct(s['recall@8']),s['mrr@8']??'—',pct(s.abstention)].join(' | ')+' |');
+      lines.push('| '+[mode,lang,s.positives+'/'+s.negatives,pct(s['hit@1']),pct(s['recall@3']),pct(s['recall@8']),pct(s['complete@8']),s['mrr@8']??'—',pct(s.abstention)].join(' | ')+' |');
     }
   }
   for (const mode of modes) {
@@ -204,6 +220,7 @@ export function formatReport(report) {
       'Strategies: '+JSON.stringify(s.overall.strategies)+'.', '',
       '| Subject | N | Recall@3 | Recall@8 |', '|---|---:|---:|---:|');
     for (const [cat, m] of Object.entries(s.byCategory)) lines.push('| '+[cat,m.positives,pct(m['recall@3']),pct(m['recall@8'])].join(' | ')+' |');
+    if(s.byTargetCount.multi.positives)lines.push('', 'Multi-topic queries: '+s.byTargetCount.multi.positives+'; Recall@8 '+pct(s.byTargetCount.multi['recall@8'])+'; all targets@8 '+pct(s.byTargetCount.multi['complete@8'])+'.');
     lines.push('', '| Negative group | N | Nonempty results | Abstention |','|---|---:|---:|---:|');
     for (const [kind,m] of Object.entries(s.byNegativeKind)) lines.push('| '+[kind,m.negatives,m.falsePositives,pct(m.abstention)].join(' | ')+' |');
     lines.push('', '### Misses and negative retrievals', '',
@@ -224,14 +241,14 @@ export function formatReport(report) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const flags = process.argv.slice(2);
-    if (flags.some(x => !['--live','--json','--v2','--v3','--dev-v3','--require-gates'].includes(x)) || new Set(flags).size !== flags.length || flags.filter(x=>['--v2','--v3','--dev-v3'].includes(x)).length>1 || flags.includes('--dev-v3')&&flags.includes('--require-gates'))
-      throw Error('Usage: npm run eval:rag -- [--live] [--json] [--v2|--v3|--dev-v3] [--require-gates]');
-    const live = flags.includes('--live'),dataset=flags.includes('--v3')?casesV3:flags.includes('--dev-v3')?devV3:flags.includes('--v2')?casesV2:cases;
+    if (flags.some(x => !['--live','--json','--v2','--v3','--dev-v3','--v4','--dev-v4','--require-gates'].includes(x)) || new Set(flags).size !== flags.length || flags.filter(x=>['--v2','--v3','--dev-v3','--v4','--dev-v4'].includes(x)).length>1 || (flags.includes('--dev-v3')||flags.includes('--dev-v4'))&&flags.includes('--require-gates'))
+      throw Error('Usage: npm run eval:rag -- [--live] [--json] [--v2|--v3|--dev-v3|--v4|--dev-v4] [--require-gates]');
+    const live = flags.includes('--live'),dataset=flags.includes('--v4')?casesV4:flags.includes('--dev-v4')?devV4:flags.includes('--v3')?casesV3:flags.includes('--dev-v3')?devV3:flags.includes('--v2')?casesV2:cases;
     const fresh = live ? await fetchLiveVectors(dataset, {account:process.env.CF_ACCOUNT_ID,token:process.env.CF_AI_TOKEN}) : null;
     const report = evaluateRag(dataset, fresh?.vectors ?? null);
     report.embeddingSource = live ? 'Live '+EMBEDDING_MODEL+' ('+fresh.embedded+' prompts in '+fresh.requests+' bounded requests)' : 'not run (offline lexical evaluation)';
     console.log(flags.includes('--json') ? JSON.stringify(report,null,2) : formatReport(report));
-    if(flags.includes('--require-gates')&&(!live||report.candidateGates.filter(g=>dataset!==casesV3||g.candidate.endsWith('V3')).some(g=>g.status!=='PASS')))process.exitCode=1;
+    if(flags.includes('--require-gates')&&(!live||report.candidateGates.filter(g=>dataset===casesV4?g.candidate.endsWith('V4'):dataset===casesV3?g.candidate.endsWith('V3'):true).some(g=>g.status!=='PASS')))process.exitCode=1;
   } catch (e) {
     console.error('RAG evaluation failed: '+e.message);
     process.exitCode = 1;
