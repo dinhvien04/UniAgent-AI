@@ -2,9 +2,9 @@
 
 Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
 
-## 2026-12-26 — UI-004, Folio (preview only)
+## 2026-12-26 — UI-004, Folio
 
-- Complete visual reset from Orbital to original paper/forest/citron academic workspace; new horizontal navigation, typography, visual language and all eight page compositions. Retained all workspace actions, persistence, AI and backend security; no runtime dependencies. Preview requires owner approval before main/production.
+- Complete visual reset from Orbital to original paper/forest/citron academic workspace; new horizontal navigation, typography, visual language and all eight page compositions. Retained all workspace actions, persistence, AI and backend security; no runtime dependencies. Released to main after owner approval and verified on production; see HANDOFF.
 
 ## 2026-12-26 — UI-003, Orbital Focus
 

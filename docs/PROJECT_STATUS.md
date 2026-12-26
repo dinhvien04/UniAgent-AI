@@ -10,7 +10,7 @@ At base commit `3dbf6458aaf1e658b73fc0084b861b28797a6d1f`, the application was v
 
 ## Current capabilities and boundaries
 
-- Orbital Workspace design system and CSS 3D interactions; UI-003 Orbital Focus refinement of all eight views is DONE (verified code commit 9c30f9c, 148 tests and 80 browser combinations; Vercel success and public eight-view smoke); see `docs/UI_UX_GUIDELINES.md` for design and UI verification standards.
+- Folio 2.0 academic editorial design system is active across eight pages; UI-004 is DONE, with responsive paper/forest light/dark themes and CSS 3D flashcards. UI-003 Orbital Focus is historical. See `docs/UI_UX_GUIDELINES.md` for design and UI verification standards.
 - Local-first course/task/grade/study planner, searchable notes, quiz, flashcards and practice history.
 - Hybrid academic and personal-excerpt retrieval with source references; optional managed or bring-your-own-key Workers AI.
 - No account synchronization, PDF/DOCX binary parsing, distributed quota, or backend student database in the existing release.
@@ -19,9 +19,9 @@ At base commit `3dbf6458aaf1e658b73fc0084b861b28797a6d1f`, the application was v
 - `docs/HANDOFF.md` is the latest contributor checkpoint, `docs/TASKS.md` tracks work priority, and `docs/ARCHITECTURE.md` documents the system.
 - The automated report exposes only public project metadata and test/build summaries, not secrets, prompt text, logs, or student data.
 
-## Pending preview — UI-004
+## Verified Folio release — UI-004
 
-Folio is a full visual redesign on `work/UI-004-folio-redesign`, browser-tested and pending owner visual approval. Orbital remains current production. See HANDOFF for preview verification.
+Folio replaced Orbital after owner approval. Verified release commit `64904cb85d1009f2e48c0d8b6c5233278803a0ae`: 149 passing tests, 80 Chrome viewport/theme combinations, two interaction workflows, [Handoff CI PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51896717840) and [Chrome browser CI PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51896717827), [Vercel production success](https://vercel.com/dinhvien04s-projects/uniagent-ai/3QGJorvGyJXDxes49iVnnBfM4vGd), public navigation and light/dark smoke. See HANDOFF for exact scope and test limitations.
 
 ## Release verification
 

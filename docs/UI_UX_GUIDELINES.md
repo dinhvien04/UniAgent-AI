@@ -1,7 +1,7 @@
 # UniAgent AI — Folio
-Version 2.0 preview · 2026-12-26 · Owner-authorized visual reset for all eight views.
+Version 2.0 · 2026-12-26 · Owner-authorized visual reset for all eight views.
 
-Read [DESIGN.md](../DESIGN.md), the [UniAgent UI skill](../skills/uniagent-ui/SKILL.md), and [TypeUI reference map](../skills/README.md). The new visual system replaces Orbital only on the UI-004 work branch until the owner approves release.
+Read [DESIGN.md](../DESIGN.md), the [UniAgent UI skill](../skills/uniagent-ui/SKILL.md), and [TypeUI reference map](../skills/README.md). Folio replaced Orbital on main after owner approval and independent production verification.
 
 ## Design intent and components
 - Warm paper and forest ink, citron reserved for meaningful emphasis. Serif display and system sans for data; use semantic light/dark tokens from DESIGN.md. Original book-inspired logomark and local outline glyphs. No old orbital artwork, sidebar, violet palette, external assets or generic gradient hero.
@@ -17,4 +17,4 @@ Retain explicit approval/revalidation, true local vs configured AI mode, source 
 1. Read the active skill and relevant TypeUI fundamental sections (hierarchy, typography, spacing, controls, accessibility). Adapt Clean/Minimal/Professional/Spacious composition and Agentic conversation flows; don't reuse their example brand tokens.
 2. Verify baseline exact main CI. Work only in the authorized branch.
 3. Run npm test, npm run build, npm run handoff and real npm run test:ui (pinned Playwright test-only, runner Chrome or Chromium; sample workspace, no live secrets). Review rendered screenshots, overflow, approvals, persistence, selection and reduced motion.
-4. Record exact evidence in HANDOFF.md and TASKS.md; provide a Vercel preview or CI screenshots. UI-004 is preview-only. Do not merge or deploy to production until owner approves.
+4. Record exact evidence in HANDOFF.md and TASKS.md; provide a Vercel preview or CI screenshots. Provide preview evidence for substantial design changes; release only after owner authorization, then verify main CI and production independently.

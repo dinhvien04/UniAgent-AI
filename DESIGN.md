@@ -1,12 +1,12 @@
 # UniAgent AI — Folio design system
 
-Version 2.0 preview · 2026-12-26 · Owner-authorized complete visual reset (UI-004)
+Version 2.0 · 2026-12-26 · Owner-authorized complete visual reset (UI-004)
 
 ## Intent
 An academic editorial workspace: warm paper, forest ink, citron emphasis, readable serif display type and a functional system sans. No orbital motif, violet branding, side rail, promotional hero or ornamental 3D artwork. The student’s actual study priorities and records are the visual story. Original composition, not copied from another product.
 
 ## Foundations
-Source of truth: [public/design-system.css](public/design-system.css) and [public/styles.css](public/styles.css). Refer to [UI/UX guidelines](docs/UI_UX_GUIDELINES.md) and [the project skill](skills/uniagent-ui/SKILL.md). Folio is a preview only until the owner approves replacement of production.
+Source of truth: [public/design-system.css](public/design-system.css) and [public/styles.css](public/styles.css). Refer to [UI/UX guidelines](docs/UI_UX_GUIDELINES.md) and [the project skill](skills/uniagent-ui/SKILL.md). Folio is the owner-approved active production design system.
 
 | Semantic token | Light | Dark |
 | --- | --- | --- |

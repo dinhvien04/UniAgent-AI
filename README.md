@@ -136,9 +136,9 @@ Run `npm run handoff` (Node.js 22+) for a fresh Markdown snapshot with the exact
 
 The [Handoff CI workflow](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/handoff.yml) generates the same report for main/work-branch pushes, pull requests and manual runs, publishing a job summary and a temporary downloadable artifact. It does not alter Git branches or deploy anything. Verify the run matches your commit. Contributors still record scope, unfinished work, relevant decisions, and next steps in docs/HANDOFF.md; an unpushed edit cannot be recovered automatically. Use work branches for unfinished changes, and verify Vercel separately after a reviewed production release. Do not put credentials or private data in a public handoff.
 
-## Folio — UI/UX preview
+## Folio — UI/UX
 
-Eight reimagined views, editorial paper/forest light/dark palettes, horizontal navigation and responsive drawer, CSS 3D flashcards and reduced-motion support. UI-004 is a preview pending owner approval. See [UI/UX standards](docs/UI_UX_GUIDELINES.md) and the [browser smoke workflow](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/ui.yml). The optional `npm run test:ui` requires a local Playwright installation; no production dependency or AI credential is required.
+Eight reimagined views, editorial paper/forest light/dark palettes, horizontal navigation and responsive drawer, CSS 3D flashcards and reduced-motion support. UI-004 is the owner-approved production interface. See [UI/UX standards](docs/UI_UX_GUIDELINES.md) and the [browser smoke workflow](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/ui.yml). The optional `npm run test:ui` requires a local Playwright installation; no production dependency or AI credential is required.
 
 ### Shared UI/UX design skills
 
