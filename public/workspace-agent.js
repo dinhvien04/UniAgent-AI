@@ -25,7 +25,7 @@ export function queryDates(q,today){
  return [...new Set([...fold(q).matchAll(DATE_WORDS)].map(([date])=>Object.hasOwn(dateOffset,date)?addDays(today,dateOffset[date]):date).filter(validDate))];
 }
 
-const unfilteredTaskCount=q=>/^(?:(?:toi |tao |minh )?co bao nhieu (?:task(?:s)?|bai tap|cong viec|nhiem vu)(?: chua hoan thanh)?|bao nhieu (?:task(?:s)?|bai tap|cong viec|nhiem vu)(?: chua hoan thanh)?|how many (?:unfinished |pending )?tasks(?: are due| do i have| are due for me)?)$/.test(q);
+const unfilteredTaskCount=q=>/^(?:(?:toi |tao |minh |tui |t |mk )?co bao nhieu (?:task(?:s)?|bai tap|cong viec|nhiem vu)(?: chua hoan thanh)?|bao nhieu (?:task(?:s)?|bai tap|cong viec|nhiem vu)(?: chua hoan thanh)?|how many (?:unfinished |pending )?tasks(?: are due| do i have| are due for me)?)$/.test(q);
 // Resolve a date-only read follow-up against a recent explicit workspace question.
 // Never infer a different operation, course or date from assistant text.
 function workspaceDateQuestion(prompt,history,today){
@@ -147,15 +147,16 @@ function routeSingle(prompt){
  if(/\b(mon hoc|mon|course|subject|tin chi|credits|diem|grade|gpa)\b/.test(q)&&!groups.includes('plan')&&!groups.includes('task'))groups.push('course');
  if(/\b(quiz|flashcard|flashcards|cau hoi|de thi|de on|trac nghiem|practice|bai kiem tra|the ghi nho)\b/.test(q))groups.push('practice');
  if(/\b(tai lieu|ghi chu|material|document|note|notes)\b/.test(q)&&!groups.includes('practice'))groups.push('material');
- if(/\b((?:ghi|log|record|luu)\b.*\b(?:phut|gio|time|minutes|hours)|study time|nhat ky hoc)\b/.test(q))groups.push('log');
+ if(/\b((?:ghi|log|record|luu)\b.*\b(?:phut|gio|time|minutes|hours)|study time|nhat ky hoc)\b/.test(q)||/^(?:ghi|log|record)\b.*\b\d+(?:[.,]\d+)?\s*(?:p|h)\b/.test(q)&&/\b(?:hnay|hom nay|hom qua|ngay mai|today|yesterday|tomorrow|da hoc)\b/.test(q))groups.push('log');
  if(/\b(trang|giao dien|menu|theme|dark|light|che do|backup|sao luu|dashboard|settings|xuat du lieu|export|mo lich hoc|mo lich|open calendar|mo tai lieu|open library|mo quiz|open quiz|go to (?:tasks|courses|library|review|calendar|assistant|settings|dashboard))\b/.test(q))groups.push('interface');
  if(!groups.length)return {kind:'read',tools:[]};
  // The direct object of a command takes precedence over other words in its title.
- const object=q.match(/^(?:tao|them|sua|xoa|doi|cap nhat|huy|bo|delete|remove|create|add|edit|update|change|finish|complete|hoan thanh|danh dau|mo lai|reopen|mark|luu|ghi)\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em)\s+)?(?:(?:[1-9]\d*|mot|a|new|moi|the)\s+)?(task[s]?|cong viec|bai tap|nhiem vu|viec|mon hoc|mon|course|subject|tai lieu|ghi chu|material|document|notes?|quiz|flashcards?|cau hoi|trac nghiem|the ghi nho)\b/)?.[1];
+ const object=q.match(/^(?:tao|them|sua|xoa|doi|cap nhat|huy|bo|delete|remove|create|add|edit|update|change|finish|complete|hoan thanh|danh dau|mo lai|reopen|mark|luu|ghi)\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em|t|mk)\s+)?(?:(?:[1-9]\d*|mot|a|new|moi|the)\s+)?(task[s]?|cong viec|bai tap|nhiem vu|viec|mon hoc|mon|course|subject|tai lieu|ghi chu|material|document|notes?|quiz|flashcards?|cau hoi|trac nghiem|the ghi nho)\b/)?.[1];
  const target=object&&(/^(?:task|cong viec|bai tap|nhiem vu|viec)/.test(object)?'task':/^(?:mon|course|subject)/.test(object)?'course':/^(?:tai lieu|ghi chu|material|document|note)/.test(object)?'material':'practice');
  if(guideWords.test(q)&&(!target||/\b(?:la gi|co nghia gi|the nao)\s*\??$/.test(q)))return {kind:'read',tools:[]};
  if(target){groups.splice(0,groups.length,target)}
- const verbScope=target?q.split(/\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em)\s+)?(?:(?:[1-9]\d*|mot|a|new|moi|the)\s+)?(?:task[s]?|cong viec|bai tap|nhiem vu|viec|mon hoc|mon|course|subject|tai lieu|ghi chu|material|document|notes?|quiz|flashcards?|cau hoi|trac nghiem|the ghi nho)\b/)[0]:q;
+ else if(/^ghi chu\b/.test(q))groups.splice(0,groups.length,'material');
+ const verbScope=target?q.split(/\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em|t|mk)\s+)?(?:(?:[1-9]\d*|mot|a|new|moi|the)\s+)?(?:task[s]?|cong viec|bai tap|nhiem vu|viec|mon hoc|mon|course|subject|tai lieu|ghi chu|material|document|notes?|quiz|flashcards?|cau hoi|trac nghiem|the ghi nho)\b/)[0]:q;
  const remove=/\b(xoa|bo|huy|delete|remove)\b/.test(verbScope);
  const create=/\b(tao|them|lap|len|dat|generate|create|add|make|build|plan|schedule)\b/.test(verbScope);
  const edit=/\b(doi|sua|cap nhat|chinh|chuyen|dich|edit|update|move|reschedule|change|set)\b/.test(verbScope);
@@ -251,7 +252,16 @@ export function deterministicAnswer(prompt,c){
  if(!/\b(neu|gia su|muc tieu|du kien|tot nghiep|xep loai|if|target|predict|should|how|cach|the nao|can dat)\b/.test(q)&&/\bgpa\b/.test(q)&&/\b(bao nhieu|hien tai|current|what is|calculate|tinh|my|cua)\b/.test(q)&&!actionWords.test(q.replace(/\btao\b/g,''))){
    return s.gpa===null?(vi?'Chưa có môn nào có điểm hợp lệ để tính GPA.':'There are no graded courses yet.'):(vi?'GPA hiện tại: ':'Current weighted GPA: ')+s.gpa.toFixed(2)+'/4.00. '+(vi?'Tính theo điểm × tín chỉ, không tính môn chưa có điểm.':'Calculated from grade × credits, excluding ungraded courses.');
  }
- if(queryDates(prompt,c.today).length===1&&queryDates(prompt,c.today)[0]===c.today&&unfilteredTaskCount(q.replace(/[?!.,;:]+$/,'').replace(DATE_WORDS,' ').replace(/\s+/g,' ').trim()))return vi?'Hôm nay có '+s.dueToday+' task chưa hoàn thành đến hạn; '+s.overdue+' task quá hạn.':'There are '+s.dueToday+' unfinished tasks due today and '+s.overdue+' overdue tasks.';
+ const requested=queryDates(prompt,c.today);
+ if(!requested.length&&unfilteredTaskCount(q.replace(/[?!.,;:]+$/,'').trim())&&!/\bare due\b/.test(q)){
+  const pending=/\b(?:chua hoan thanh|unfinished|pending)\b/.test(q),count=pending?s.pending:s.taskCount;
+  return vi?'Bạn có '+count+(pending?' task chưa hoàn thành.':' task trong workspace.'):'You have '+count+(pending?' unfinished tasks.':' tasks in your workspace.');
+ }
+ if(requested.length===1&&unfilteredTaskCount(q.replace(/[?!.,;:]+$/,'').replace(DATE_WORDS,' ').replace(/\s+/g,' ').trim())){
+  if(requested[0]===c.today)return vi?'Hôm nay có '+s.dueToday+' task chưa hoàn thành đến hạn; '+s.overdue+' task quá hạn.':'There are '+s.dueToday+' unfinished tasks due today and '+s.overdue+' overdue tasks.';
+  const row=c.calendar?.find(r=>r.date===requested[0]);
+  if(Number.isInteger(row?.open))return vi?'Ngày '+requested[0]+' có '+row.open+' task chưa hoàn thành đến hạn.':'There are '+row.open+' unfinished tasks due on '+requested[0]+'.';
+ }
  if(/\b(bao lau|bao nhieu (?:gio|phut)|how (?:long|many (?:hours|minutes)))\b/.test(q)&&/\b(hoc|study|studied)\b/.test(q)&&!/\b(nen|can|phai|should|will|plan|du kien)\b/.test(q)){
   const mins=/\b(hom nay|today)\b/.test(q)?s.studyMinutesToday:/\b(7 ngay|tuan qua|last 7 days|last week)\b/.test(q)?s.studyMinutes7:/\b(30 ngay|thang qua|last 30 days)\b/.test(q)?s.studyMinutes30:null;
   if(mins!==null)return vi?'Thời gian học đã ghi nhận: '+mins+' phút ('+(mins/60).toFixed(2)+' giờ).':'Recorded study time: '+mins+' minutes ('+(mins/60).toFixed(2)+' hours).';

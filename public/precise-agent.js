@@ -1,12 +1,30 @@
 import {fold,queryDates,validateAction,PAGES} from './workspace-agent.js';
 import {addDays} from './core.js';
+import {dependentAction} from './conversation.js';
 const one=(rows,q,field)=>{const normalized=fold(q);const exact=rows.filter(r=>fold(r[field]).length>2&&normalized.includes(fold(r[field]))||r.code&&normalized.includes(fold(r.code)));if(exact.length===1)return exact[0];if(exact.length>1)return null;const tokens=new Set(normalized.match(/[a-z0-9]+/g)||[]);const matches=rows.filter(r=>fold(r[field]).split(/[^a-z0-9]+/).some(w=>w.length>=5&&tokens.has(w)&&!['applications','systems','information','study','course','review','prepare','complete','practice','notes','material'].includes(w)));return matches.length===1?matches[0]:null;};
+// Explicit complete names/codes, matched on token boundaries. Unlike one(), this
+// does not infer an existing record from a coincidental shared word.
+export function namedTargets(rows,prompt,field){
+ const q=fold(prompt);
+ const mentioned=value=>{
+  const label=fold(value).trim();
+  if(label.length<2)return false;
+  let i=q.indexOf(label);
+  while(i>=0){
+   if(!/[a-z0-9]/.test(q[i-1]||'')&&!/[a-z0-9]/.test(q[i+label.length]||''))return true;
+   i=q.indexOf(label,i+1);
+  }
+  return false;
+ };
+ return rows.filter(row=>mentioned(row[field])||field==='name'&&mentioned(row.code));
+}
+const uniqueNamed=(rows,prompt,field)=>{const matches=namedTargets(rows,prompt,field);return matches.length===1?matches[0]:null};
 const duration=q=>{const m=q.match(/\b(\d+(?:[.,]\d+)?)\s*(phut|minutes?|mins?|gio|hours?|hrs?|p|h)\b/);return m?Number(m[1].replace(',','.'))*(/^(?:gio|hours?|hrs?|h)$/.test(m[2])?60:1):null};
 // Only parse an explicit task-creation form; do not synthesize a title from a bare command.
 function taskProposal(prompt,ctx){
  const raw=prompt.normalize('NFC').trim(),q=fold(raw);
  if(raw.length!==q.length)return null;
- const prefix=q.match(/^(?:(?:hay|please|can you|could you|ban co the|giup (?:toi|tao|minh|tui|em)|(?:toi|tao|minh|tui|em) (?:muon|can)|cho (?:toi|tao|minh|tui|em))\s+)*(?:tao|them|create|add|make)\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em)\s+)?(?:(?:1|mot|a|new|moi)\s+)*(?:tasks?|cong viec|nhiem vu|bai tap|viec|cv|bt|nv)\b(?:\s+(?:moi|ten|co ten|called|named|la))?\s*[:–-]?\s*/);
+ const prefix=q.match(/^(?:(?:hay|please|can you|could you|ban co the|giup (?:toi|tao|minh|tui|em|t|mk)|(?:toi|tao|minh|tui|em|t|mk) (?:muon|can)|cho (?:toi|tao|minh|tui|em|t|mk))\s+)*(?:tao|them|create|add|make)\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em|t|mk)\s+)?(?:(?:1|mot|a|new|moi)\s+)*(?:tasks?|cong viec|nhiem vu|bai tap|viec|cv|bt|nv)\b(?:\s+(?:moi|ten|co ten|called|named|la))?\s*[:–-]?\s*/);
  if(!prefix)return null;
  const rest=raw.slice(prefix[0].length).trim(),r=fold(rest);
  const quoted=rest.match(/^["“]([^"”]+)["”]/u);
@@ -35,8 +53,8 @@ function taskProposal(prompt,ctx){
  if(suffix)return null;
  // Ambiguous multiple tasks / instructions go to the model, not a guessed single title.
  if(!quoted&&/\b(?:va|and)\s+(?:task|cong viec|bai tap|nhiem vu|cv)\b/.test(r))return null;
- const course=one(ctx.courses,fold(title),'name');
- if(/\b(?:mon hoc|mon|course)\b/.test(fold(title))&&!course)return null;
+ const course=quoted?null:one(ctx.courses,fold(title),'name');
+ if(!quoted&&/\b(?:mon hoc|mon|course)\b/.test(fold(title))&&!course)return null;
  return validateAction('create_task',{title,courseId:course?.id||'',date:date[0]||'',priority,minutes:mins??30},ctx);
 }
 
@@ -82,7 +100,7 @@ export function preciseProposal(prompt,ctx,route){
    }
  }
  if(tools.length!==1)return null;
- const name=tools[0],course=one(ctx.courses,q,'name'),task=one(ctx.tasks,q,'title'),dates=queryDates(prompt,ctx.today);
+ const name=tools[0],course=one(ctx.courses,q,'name'),task=uniqueNamed(ctx.tasks,q,'title'),dates=queryDates(prompt,ctx.today);
  let a=null;
  if(name==='create_task')return taskProposal(prompt,ctx);
  if(name==='add_material')return literalMaterial(prompt,ctx);
@@ -121,7 +139,7 @@ export function preciseProposal(prompt,ctx,route){
 // Run only when every independent clause resolves. Partial plans go through the model
 // so a local fast path cannot silently drop requested operations.
 export function preciseProposals(intent,ctx){
- if(intent.kind!=='action'||!intent.clauses.length||intent.clauses.some(c=>!c.tools.length))return [];
+ if(intent.kind!=='action'||!intent.clauses.length||intent.clauses.some((c,i)=>!c.tools.length||i>0&&dependentAction(c.text)))return [];
  const actions=intent.clauses.map(c=>preciseProposal(c.text,ctx,{kind:'action',tools:c.tools}));
  return actions.every(Boolean)?actions:[];
 }

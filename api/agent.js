@@ -4,14 +4,25 @@ import {createHash,timingSafeEqual} from 'node:crypto';
 import {readConversationFocus} from '../public/workspace-agent.js';
 import {readBoundedJSON,REQUEST_CHAR_LIMIT,PROVIDER_BYTE_LIMIT,createRateLimiter} from '../lib/request-guard.js';
 import {bankProposal,PRACTICE_COUNT} from '../lib/practice-bank.js';
-import {preciseProposals,preciseProposal} from '../lib/precise.js';
+import {preciseProposals,preciseProposal,namedTargets} from '../lib/precise.js';
 import {analyzeIntent} from '../public/workspace-agent.js';
+import {dependentAction} from '../public/conversation.js';
 import {knowledgeSources,knowledgeFallback,citedSources,KNOWLEDGE,KNOWLEDGE_VERSION,CATEGORIES} from '../public/knowledge.js';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(status===429?{'Retry-After':'60'}:{})}});
 const validAccount=s=>typeof s==='string'&&/^[0-9a-f]{32}$/i.test(s);
 const validModel=s=>typeof s==='string'&&/^@cf\/[a-z0-9_./-]{3,100}$/i.test(s);
 const secureEqual=(a,b)=>{if(typeof a!=='string'||typeof b!=='string')return false;const digest=v=>createHash('sha256').update(v).digest();return timingSafeEqual(digest(a),digest(b))};
 const vi=s=>/[ăâđêôơưÀ-ỹ]/u.test(s)||/\b(tao|toi|minh|tui|lam|giup|cho|ngay|mon|them|sua|xoa|luu|ghi|cv|bt|tl|phut)\b/i.test(s);
+// A schema-valid ID may still refer to the wrong record. Constrain proposals
+// to explicitly mentioned, unique existing targets; destructive guesses are refused.
+function matchesTargetScope(action,route,ctx){
+ const target=action.name.match(/^(?:edit|remove|set)_((?:task|course|material))(?:_status)?$/)?.[1];
+ if(!target)return true;
+ const rows=target==='task'?ctx.tasks:target==='course'?ctx.courses:ctx.materials;
+ const key=target+'Id',matches=namedTargets(rows,route.resolvedPrompt,target==='course'?'name':'title');
+ if(matches.length)return matches.length===1&&matches[0].id===action[key];
+ return !action.name.startsWith('remove_');
+}
 const limiter=createRateLimiter(); // Per warm instance; not a distributed quota.
 export async function handle(request,env=process.env,upstream=fetch){
  if(request.method==='GET')return json({managed:!!(validAccount(env.CF_ACCOUNT_ID)&&env.CF_AI_TOKEN&&env.UNIAGENT_ACCESS_CODE),provider:'Cloudflare Workers AI',model:env.CF_AI_MODEL||DEFAULT_MODEL,agentVersion:'4.0',tools:TOOL_SPECS.length,knowledge:{version:KNOWLEDGE_VERSION,topics:KNOWLEDGE.length,categories:CATEGORIES.length,practiceQuestions:PRACTICE_COUNT,embedding:indexMetadata}});
@@ -39,37 +50,60 @@ export async function handle(request,env=process.env,upstream=fetch){
   if(fact)return json({mode:'workspace',model:null,reply:fact,actions:[],sources:[],intent:'read'});
   const exact=preciseProposals(route,ctx);
   const bank=exact.length||route.clauses.length!==1?null:bankProposal(body.prompt,ctx,route);
-  if(bank)return json({mode:'knowledge',model:null,reply:'Tao đã chọn bộ câu hỏi/thẻ từ kho kiến thức có nguồn tham khảo. Kiểm tra đề xuất trước khi áp dụng.',actions:[bank],sources:[],intent:'action'});
-  if(exact.length)return json({mode:'workspace',model:null,reply:vi(body.prompt)?'Tao đã xác định yêu cầu từ dữ liệu workspace. Kiểm tra đề xuất trước khi áp dụng.':'Review the proposed change based on your workspace.',actions:exact,sources:[],intent:'action'});
-  // Separate independent mutation clauses before inference. A model cannot silently
-  // substitute one call for another, even when both are the same tool. Each subrequest
-  // has its own allowlist, request limiter and validation; no proposal is executed.
-  if(route.clauses.length>1&&route.clauses.every(c=>c.tools.length)){
-   const items=route.clauses.map(c=>({clause:c,exact:preciseProposal(c.text,ctx,{kind:'action',tools:c.tools})}));
-   const needsModel=items.filter(x=>!x.exact).length;
+  if(bank)return json({mode:'knowledge',model:null,reply:'Mình đã chọn bộ câu hỏi/thẻ từ kho kiến thức có nguồn tham khảo. Kiểm tra đề xuất trước khi áp dụng.',actions:[bank],sources:[],intent:'action'});
+  if(exact.length)return json({mode:'workspace',model:null,reply:vi(body.prompt)?'Mình đã xác định yêu cầu từ dữ liệu workspace. Kiểm tra đề xuất trước khi áp dụng.':'Review the proposed change based on your workspace.',actions:exact,sources:[],intent:'action'});
+  // Separate read and mutation clauses before inference. Exact proposals and snapshot
+  // facts do not consume provider quota. Each unresolved clause keeps its own scope.
+  if(route.clauses.length>1&&route.kind==='action'){
+   const items=route.clauses.map((clause,i)=>{
+    const dependent=i>0&&clause.tools.length>0&&dependentAction(clause.text);
+    const exact=!dependent&&clause.tools.length?preciseProposal(clause.text,ctx,{kind:'action',tools:clause.tools}):null;
+    const fact=!clause.tools.length?deterministicAnswer(clause.text,{...ctx,history:[]}):null;
+    return {clause,dependent,exact,fact};
+   });
+   const needsModel=items.filter(x=>!x.exact&&!x.fact&&!x.dependent).length;
    if(needsModel>3)return json({mode:'workspace',model:null,reply:vi(body.prompt)?'Tối đa 3 thao tác chưa đủ thông tin trong một lượt. Hãy chia yêu cầu thành các lượt nhỏ hơn. Chưa có dữ liệu nào thay đổi.':'Split requests into at most 3 non-exact operations per turn. No data has changed.',actions:[],sources:[],intent:'action'});
-   const results=await Promise.all(items.map(async ({clause,exact})=>{
+   const results=await Promise.all(items.map(async ({clause,dependent,exact,fact})=>{
+    if(dependent)return {};
     if(exact)return {action:exact,mode:'workspace'};
-    // A new record has no ID until approved; dependent clauses require another turn.
-    if(/\b(?:vua (?:tao|them|luu)|moi (?:tao|them|luu) [a-z]|task do|tai lieu do|mon do|viec do|cai do|just (?:created|added|saved)|newly (?:created|added)|that (?:task|course|material)|the (?:new|previous) (?:task|course|material)|(?:it|them) (?:to|as))\b/.test(clause.text.normalize('NFD').replace(/\p{M}/gu,'').replace(/[đĐ]/g,'d').toLowerCase()))return {};
+    if(fact)return {reply:fact,mode:'workspace'};
     const sub=new Request(request.url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:clause.text,config:cfg,context:{...ctx,history:[]}})});
-    const response=await handle(sub,env,upstream);
-    const out=await response.json();
+    const response=await handle(sub,env,upstream),out=await response.json();
     if(!response.ok)return {error:response.status};
+    if(!clause.tools.length)return {reply:out.reply,mode:out.mode,sources:out.sources,references:out.references,retrieval:out.retrieval,fallback:out.fallback};
     const a=out.actions?.length===1?out.actions[0]:null;
     return {action:a&&clause.tools.includes(a.name)?a:null,mode:out.mode};
    }));
-   const actions=[],seen=new Set();let missing=0;
+   const actions=[],seen=new Set(),answers=[],sources=[],references=[],retrievals=[];
+   let missing=0;
+   const counters={K:0,W:0};
    for(const result of results){
+    if(result.reply){
+     // Each read subrequest has its own K/W numbering. Rebase citations together
+     // with their source records; never let K1 from one answer cite a different note.
+     const keys=new Map();
+     const rekey=source=>{
+      const old=source.key?.toUpperCase(),type=old?.[0];
+      if(!/^[KW]\d+$/.test(old||''))return source;
+      if(!keys.has(old))keys.set(old,type+(++counters[type]));
+      return {...source,key:keys.get(old)};
+     };
+     sources.push(...(result.sources||[]).map(rekey));
+     references.push(...(result.references||[]).map(rekey));
+     answers.push(result.reply.replace(/\[([KW]\d+)\]/gi,(m,key)=>keys.has(key.toUpperCase())?'['+keys.get(key.toUpperCase())+']':''));
+     if(result.retrieval)retrievals.push(result.retrieval);
+     continue;
+    }
     const key=JSON.stringify(result.action);
     if(!result.action||seen.has(key)){missing++;continue}
     seen.add(key);actions.push(result.action);
    }
-   if(!actions.length&&results.every(r=>r.error))return json({error:vi(body.prompt)?'Không thể kết nối AI hoặc đã đạt giới hạn; dữ liệu giữ nguyên.':'AI requests failed or reached a limit; your workspace is unchanged.'},results.every(r=>r.error===429)?429:502);
-   let reply=vi(body.prompt)?'Đây là các đề xuất độc lập; chưa có dữ liệu nào được thay đổi. Kiểm tra và xác nhận từng đề xuất.':'These are separate proposals; no data has changed. Review and approve each proposal.';
-   if(missing)reply+=vi(body.prompt)?' Một phần yêu cầu ('+missing+' thao tác) chưa có đề xuất hợp lệ; hãy nêu rõ hoặc thực hiện sau khi xác nhận thao tác trước.':' Some requested operations ('+missing+') have no valid proposal; clarify or approve the prerequisite first.';
-   const usedAI=results.some(r=>r.mode==='ai');
-   return json({mode:usedAI?'ai':'workspace',model:usedAI?model:null,reply,actions,sources:[],intent:'action'});
+   if(!actions.length&&!answers.length&&results.every(r=>r.error))return json({error:vi(body.prompt)?'Không thể kết nối AI hoặc đã đạt giới hạn; dữ liệu giữ nguyên.':'AI requests failed or reached a limit; your workspace is unchanged.'},results.every(r=>r.error===429)?429:502);
+   let reply=actions.length?(vi(body.prompt)?'Đây là các đề xuất độc lập; chưa có dữ liệu nào được thay đổi. Kiểm tra và xác nhận từng đề xuất.':'These are separate proposals; no data has changed. Review and approve each proposal.'):(vi(body.prompt)?'Chưa có đề xuất hợp lệ. Dữ liệu vẫn giữ nguyên.':'No valid proposal was prepared. Your workspace is unchanged.');
+   if(missing)reply+=vi(body.prompt)?' Một phần yêu cầu ('+missing+' thao tác) chưa có đề xuất hoặc câu trả lời hợp lệ; hãy nêu rõ hoặc thực hiện sau khi xác nhận thao tác trước.':' Some requested operations ('+missing+') have no valid proposal or answer; clarify or approve the prerequisite first.';
+   if(answers.length)reply+=(vi(body.prompt)?'\n\nThông tin theo dữ liệu hiện tại (trước khi áp dụng đề xuất):\n\n':'\n\nInformation based on the current workspace (before applying proposals):\n\n')+answers.join('\n\n');
+   const usedAI=results.some(r=>r.mode==='ai'),usedKnowledge=results.some(r=>r.mode==='knowledge');
+   return json({mode:usedAI?'ai':usedKnowledge?'knowledge':'workspace',model:usedAI?model:null,reply,actions,sources,references,intent:'action',...(results.some(r=>r.fallback)?{fallback:true}:{}),...(retrievals.length===1?{retrieval:retrievals[0]}:{})});
   }
   let knowledge=shouldEmbed(body.prompt,route,ctx.history)?lexicalRank(retrievalPrompt(body.prompt,route),{history:ctx.history,limit:8}):[];
   let retrieval={strategy:'lexical',indexed:indexMetadata.indexed,model:null,dimensions:null,workspaceReranked:false};
@@ -95,15 +129,18 @@ export async function handle(request,env=process.env,upstream=fetch){
   let answer;try{answer=await upstream('https://api.cloudflare.com/client/v4/accounts/'+account+'/ai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(21800)});}catch(e){const local=fallback();if(local)return local;throw e;}
   if(!answer.ok){
    console.error('AI provider status',answer.status);
+   void answer.body?.cancel().catch(()=>{});
    if(answer.status===429||answer.status>=500){const local=fallback();if(local)return local;}
    return json({error:answer.status===401||answer.status===403?'Cloudflare refused the token or model. Check permissions and plan.':answer.status===429?'Cloudflare AI quota or rate limit reached. Try local tools or wait.':'Cloudflare could not complete the request. Try again.'},answer.status===429?429:502);
   }
   let result;try{result=await readBoundedJSON(answer,{maxBytes:PROVIDER_BYTE_LIMIT})}catch{return fallback()||json({error:'Unexpected AI provider response.'},502)}
   const msg=result?.choices?.[0]?.message;
   if(!msg||typeof msg!=='object'||Array.isArray(msg))return fallback()||json({error:'Unexpected AI provider response.'},502);
+  // A truncated function-call batch has unknown completeness; never surface it.
+  if(['length','content_filter'].includes(result.choices[0].finish_reason))return fallback()||json({error:'AI response was incomplete. Try a shorter request. Your workspace is unchanged.'},502);
   const calls=Array.isArray(msg.tool_calls)?msg.tool_calls:[];
   const actions=[];
-  for(const t of calls.slice(0,8)){try{const name=t.function.name;if(!route.tools.includes(name))continue;const args=t.function.arguments;if(typeof args==='string'&&args.length>REQUEST_CHAR_LIMIT)continue;const a=validateTool(name,typeof args==='string'?JSON.parse(args):args,{...ctx,knowledge});if(a&&!actions.some(x=>JSON.stringify(x)===JSON.stringify(a)))actions.push(a)}catch{/* invalid proposal rejected */}}
+  for(const t of calls.slice(0,8)){try{const name=t.function.name;if(!route.tools.includes(name))continue;const args=t.function.arguments;if(typeof args==='string'&&args.length>REQUEST_CHAR_LIMIT)continue;const a=validateTool(name,typeof args==='string'?JSON.parse(args):args,{...ctx,knowledge});if(a&&matchesTargetScope(a,route,ctx)&&!actions.some(x=>JSON.stringify(x)===JSON.stringify(a)))actions.push(a)}catch{/* invalid proposal rejected */}}
   if(route.kind==='action'&&!actions.length)console.warn('No valid action returned',route.tools.join(','),'calls:',calls.length);
   const answerText=typeof msg.content==='string'?msg.content.trim().slice(0,9000).replace(/\[(K|W)(\d+)\]/gi,(m,type,n)=>Number(n)>=1&&Number(n)<=(type.toUpperCase()==='K'?knowledge.length:ctx.sources.length)?m:''):'';
   const remaining=[...actions];
