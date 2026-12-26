@@ -20,7 +20,7 @@
 ## Verification
 
 - Local: `npm test` 143/143 PASS (138 existing + 5 UI contracts), `npm run build` PASS, `npm run handoff` PASS; local files match the starting repository snapshot but no local Git checkout was available.
-- Local Chromium launch failed because its executable was absent in this environment; no rendered local result claimed. Added an isolated Playwright CI workflow using sample data only. Inspect [UI browser smoke](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/ui.yml) and [Handoff CI](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/handoff.yml) for the exact work/release commit, fix failures, and verify production independently.
+- Local Chromium launch failed because its executable was absent in this environment; no rendered local result claimed. Added an isolated Playwright CI workflow using sample data only. First preview Handoff CI passed; Vercel preview READY, but browser workflow failed during installation because ubuntu-latest resolved to 26.04 (unsupported by pinned Playwright). Pinning runner to ubuntu-24.04 and rechecking. Inspect [UI browser smoke](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/ui.yml) and [Handoff CI](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/handoff.yml) for the exact work/release commit, fix failures, and verify production independently.
 - Automated provider tests use mocks; live LLM quality is not established by redesign testing.
 
 ## Open items / next action
