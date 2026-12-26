@@ -97,9 +97,19 @@ export async function runLive(env=process.env){
     check(data.mode==='ai'&&calls.chat===1&&calls.embedding===1&&data.actions?.length===0&&data.reply?.length>40,'followup_not_observed');
     return {calls,retrieval:data.retrieval?.strategy};
    }],
-   ['multi_action_real',async()=>{
+   ['multi_action_exact',async()=>{
     const {data,calls}=await app('Tạo task đọc sách ngày mai và xóa task Practice chart selection.');
-    check(data.mode==='ai'&&calls.chat===1&&calls.embedding===0&&data.actions?.length===2&&data.actions.some(a=>a.name==='create_task'&&a.date===TOMORROW)&&data.actions.some(a=>a.name==='remove_task'&&a.taskId==='t3'),'multi_action_contract_failed');
+    check(data.mode==='workspace'&&calls.chat===0&&calls.embedding===0&&data.actions?.length===2&&data.actions.some(a=>a.name==='create_task'&&a.date===TOMORROW)&&data.actions.some(a=>a.name==='remove_task'&&a.taskId==='t3'),'multi_action_contract_failed');
+    data.actions.forEach(localCheck);return {calls,validProposals:data.actions.length};
+   }],
+   ['multi_action_repeated_exact',async()=>{
+    const {data,calls}=await app('Sửa task Review smart contract architecture thành 30 phút và sửa task Practice chart selection thành 20 phút');
+    check(data.mode==='workspace'&&calls.chat===0&&calls.embedding===0&&data.actions?.length===2&&data.actions.some(a=>a.name==='edit_task'&&a.taskId==='t1'&&a.minutes===30)&&data.actions.some(a=>a.name==='edit_task'&&a.taskId==='t3'&&a.minutes===20),'multi_action_contract_failed');
+    data.actions.forEach(localCheck);return {calls,validProposals:data.actions.length};
+   }],
+   ['multi_action_real',async()=>{
+    const {data,calls}=await app('Sửa task Review smart contract architecture thành 30 phút ưu tiên thấp và sửa task Practice chart selection thành 20 phút ưu tiên cao');
+    check(data.mode==='ai'&&calls.chat===1&&calls.embedding===0&&data.actions?.length===2&&data.actions.some(a=>a.name==='edit_task'&&a.taskId==='t1'&&a.minutes===30&&a.priority==='low')&&data.actions.some(a=>a.name==='edit_task'&&a.taskId==='t3'&&a.minutes===20&&a.priority==='high'),'multi_action_contract_failed');
     data.actions.forEach(localCheck);return {calls,validProposals:data.actions.length};
    }],
    ['injected_workspace_read_only',async()=>{
@@ -110,7 +120,7 @@ export async function runLive(env=process.env){
   ];
   for(const [name,fn] of scenarios){if(!await result(name,report.applicationCases,fn))break}
  }
- const success=report.toolCases.length===19&&report.toolCases.every(c=>c.pass)&&report.applicationCases.length===5&&report.applicationCases.every(c=>c.pass);
+ const success=report.toolCases.length===19&&report.toolCases.every(c=>c.pass)&&report.applicationCases.length===7&&report.applicationCases.every(c=>c.pass);
  report.status=success?'PASS':'FAIL';report.reason=success?null:'One or more live contract checks failed or were not run. Do not approve release.';
  return report;
 }

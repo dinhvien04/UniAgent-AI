@@ -40,6 +40,37 @@ function taskProposal(prompt,ctx){
  return validateAction('create_task',{title,courseId:course?.id||'',date:date[0]||'',priority,minutes:mins??30},ctx);
 }
 
+// Literal save requests must preserve authored content; the model can corrupt Vietnamese
+// spelling even with an otherwise valid schema. Only accept a complete, quoted literal.
+function literalMaterial(prompt,ctx){
+ const raw=prompt.trim();
+ const m=raw.match(/^(?:hãy\s+|hay\s+|please\s+)?(?:lưu|luu|ghi|thêm|them|tạo|tao)\s+(?:tài liệu|tai lieu|ghi chú|ghi chu|tl)\s+(?:có tên|co ten|tên|ten)\s+([^,;\n]+)\s*[,;]\s*(?:nội dung|noi dung)\s*:\s*(?:“([^”]+)”|"([^"]+)")\s*[.!]?$/iu);
+ if(!m)return null;
+ const title=m[1].trim().replace(/^(?:“([^”]+)”|"([^"]+)")$/u,(_,a,b)=>a??b);
+ const content=m[2]??m[3];
+ if(!title||title.length>120||!content.trim()||content.length>100000)return null;
+ return validateAction('add_material',{title,text:content,courseId:''},ctx);
+}
+// Destructive proposals match the *entire* explicitly named task, never a fuzzy word.
+function exactRemoveTask(prompt,ctx){
+ const m=prompt.trim().match(/^(?:hãy\s+|hay\s+|please\s+)?(?:xóa|xoá|xoa|delete|remove)\s+(?:the\s+)?(?:task|công việc|cong viec|nhiệm vụ|nhiem vu|bài tập|bai tap|cv|bt|nv)\s+(.+)$/iu);
+ if(!m)return null;
+ const target=m[1].trim().replace(/^(?:“([^”]+)”|"([^"]+)")\.?$/u,(_,a,b)=>a??b);
+ const same=t=>fold(t.title)===fold(target)||target.endsWith('.')&&fold(t.title)===fold(target.slice(0,-1).trim());
+ const matches=ctx.tasks.filter(same);
+ return matches.length===1?validateAction('remove_task',{taskId:matches[0].id},ctx):null;
+}
+
+// Only handle a single explicitly delimited time edit with an exact unique title.
+function exactDurationEdit(prompt,ctx){
+ const m=prompt.trim().match(/^(?:hãy\s+|hay\s+|please\s+)?(?:sửa|sua|edit|change|update)\s+(?:the\s+)?(?:task|công việc|cong viec|nhiệm vụ|nhiem vu|cv)\s+(.+?)\s+(?:thành|thanh|to)\s+(\d+(?:[.,]\d+)?)\s*(?:phút|phut|minutes?|mins?|p)(?:\s*,\s*(?:chỉ sửa thời lượng|chi sua thoi luong|duration only))?\.?$/iu);
+ if(!m)return null;
+ const title=m[1].trim().replace(/^(?:“([^”]+)”|"([^"]+)")$/u,(_,a,b)=>a??b);
+ const matches=ctx.tasks.filter(t=>fold(t.title)===fold(title));
+ if(matches.length!==1)return null;
+ return validateAction('edit_task',{taskId:matches[0].id,minutes:Number(m[2].replace(',','.'))},ctx);
+}
+
 export function preciseProposal(prompt,ctx,route){
  const q=fold(prompt),tools=route.tools;
  if(tools.includes('generate_from_material')&&tools.length<=3){
@@ -54,6 +85,9 @@ export function preciseProposal(prompt,ctx,route){
  const name=tools[0],course=one(ctx.courses,q,'name'),task=one(ctx.tasks,q,'title'),dates=queryDates(prompt,ctx.today);
  let a=null;
  if(name==='create_task')return taskProposal(prompt,ctx);
+ if(name==='add_material')return literalMaterial(prompt,ctx);
+ if(name==='remove_task')return exactRemoveTask(prompt,ctx);
+ if(name==='edit_task'){const exact=exactDurationEdit(prompt,ctx);if(exact)return exact;}
  if(name==='create_course'){
    const prefix=prompt.match(/^(?:hãy\s+|giúp (?:tôi|tao|mình)\s+)?(?:tạo|thêm)\s+môn(?:\s+học)?(?:\s+mới)?(?:\s+(?:có\s+tên|tên))?\s+(.+?)(?=\s*[,;]|\s+mã\s+|\s+\d+\s+tín\s+chỉ)/iu);
    const credits=q.match(/\b(\d+)\s*(?:tin chi|credits?)\b/),code=prompt.match(/\bmã\s+(?:môn\s+)?([a-z0-9_-]{1,16})/iu);

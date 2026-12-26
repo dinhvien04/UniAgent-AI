@@ -2,6 +2,10 @@
 
 Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
 
+## 2026-12-26 — AI-002 reviewer fixes (draft PR #5)
+
+- Real provider benchmark: 18/19 tool contracts, 4/5 application cases; fresh V2 hybrid Recall@8 30/38; experimental ranker fails gates. Fix literal Vietnamese note preservation, exact named deletion and exact repeated duration edits; retain approval and non-exact provider test. 214 tests/build PASS, release remains blocked. See current evaluation/handoff.
+
 ## 2026-12-26 — AI-002, comprehensive agent intelligence (blocked review branch)
 
 - Clause-scoped multilingual intent, local task creation and independent action proposals, bounded clarification, consistent reference retrieval, provenance/citation and response guardrails, compact context, frozen v2 RAG evaluation and explicit real Workers AI suite. 211 offline tests pass; experimental retrieval candidates fail non-regression and remain evaluation-only. Actual live attempts BLOCKED (0 requests); no release. See AI_AGENT_EVALUATION.md.

@@ -1,6 +1,17 @@
 # Contributor handoff — UniAgent AI
 
-## Current checkpoint — AI-002 comprehensive agent upgrade (with AI-001 / PERF-001)
+## Current checkpoint — AI-002 reviewer (PR #5, still draft)
+
+**Date:** 2026-12-26 · **Status:** BLOCKED after real provider review and scoped fixes; no merge/deployment. Branch work/AI-002-agent-intelligence; reviewed exact head 730ad586ccf408785bf848b6dc0323ead398f9ef; main 5831255. Owner authorized review, fixes and deployment only after successful verification.
+
+- Matched all 100 Git blob hashes, independently ran 211 tests/build PASS, exact head PR CI/browser PASS. Live Cloudflare connector matched project account; 26 real calls in initial suite (23 chat, 3 embedding). 18/19 provider contracts and 4/5 application cases PASS; literal document text corrupted and create+delete only returned first action. Real hybrid and injected read-only tested, no mutation; academic factual terminology/follow-up caveats identified. Alternate REST model-run adapter is real inference but not production Managed API/transport or latency verification.
+- Fixed literal quoted VI material, exact unique-task removal and repeated exact task-duration edits with zero-call local proposals; preserved approval and ambiguity gates, added material schema copy guidance and academic prompt clarification, expanded live suite retaining non-exact provider multi-action gate. 214/214 local tests/build PASS. Actual targeted retests: literal provider exact text PASS, repeated-edit provider only first action FAIL (exact path subsequently fixed and regression-tested). Do not claim all live tests pass.
+- Fresh independent V2 BGE-M3: 49 embedded in seven batches, runtime hybrid Recall@8 30/38 (78.9%), Recall@3 22/38, Hit@1 15/38, abstention 7/12. Experimental fusion Recall@8 32/38 but abstention 5/12 and Hit@1 10/38; both candidate gates FAIL. No ranker/index/corpus changes. See [AI_AGENT_EVALUATION.md](AI_AGENT_EVALUATION.md).
+- Next: verify exact reviewer commit CI; improve provider-dependent independent multi-action completeness without weakening tool/approval validation or quotas; calibrate retrieval abstention using new development/evaluation material, keep frozen holdouts. Re-run complete post-fix live suite with authorized runtime and actual Managed production smoke before release. Keep draft, main unchanged until gates pass. No credentials changed or exposed.
+
+---
+
+## Historical checkpoint — AI-002 comprehensive agent upgrade (with AI-001 / PERF-001)
 
 **Date:** 2026-12-26 · **Status: BLOCKED, not accepted for merge.** Owner explicitly authorized comprehensive agent enhancement and required real Workers AI tests before approval. Branch `work/AI-002-agent-intelligence`, base `5831255f6141fcec1e1de235ae65065b8b015173` (PR #4 merged; [Handoff CI PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51900397952), [Chromium PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51900398064), [Vercel success](https://vercel.com/dinhvien04s-projects/uniagent-ai/DB8gSBMQT8WA8YARq2xRTSmn7EX4)). No merge/production deployment authorized.
 
