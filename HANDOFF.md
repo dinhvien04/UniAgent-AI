@@ -2,9 +2,10 @@
 
 **Last checkpoint:** 2026-12-26  
 **Task:** OPS-001 — collaborative handoff infrastructure  
-**Status:** IMPLEMENTED; verify the latest Handoff CI run and production deployment for the exact release SHA.  
+**Status:** DONE (handoff implementation verified; always check any newer commit independently).  
 **Base commit:** `3dbf6458aaf1e658b73fc0084b861b28797a6d1f`  
-**Work branch:** `main` for the reviewed delivery; check the actual GitHub ref before continuing.
+**Verified implementation commit:** `c3cb7cb36b7090aa1f02c2cd2a7e7a3ce52282f5`  
+**Work branch:** `main`; no unfinished feature branch is recorded. Check the actual GitHub ref before continuing.
 
 ## Progress
 
@@ -21,6 +22,8 @@
 
 The baseline original 132 tests and build passed at the base commit. With OPS-001 changes applied, local verification passed 138/138 tests (including 6 new handoff tests), build, and required-document checks. The local source snapshot had no Git metadata, so the report correctly marked the local SHA unavailable; tests cover a real Git checkout and detached HEAD. For the release, inspect the [Handoff CI run](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/handoff.yml) for the exact current commit and its generated report. Locally run `npm run handoff` to recompute verification instead of trusting a stale count. No live LLM correctness claim is made.
 
+Remote verification of the implementation commit: [Handoff CI run #1](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51870466093) succeeded, including test/build execution, summary publication and artifact upload. The delivered Vercel deployment was READY for the same SHA; production `GET /api/agent` returned HTTP 200 with 19 tools, 304 notes and a 1,024-dimensional embedding index. No error/fatal runtime logs were returned for that deployment in the checked 15-minute window; no drains were configured. This evidence is specific to the implementation commit, not subsequent releases.
+
 ## Open items / blockers
 
 - No unfinished feature branch is recorded here. Confirm current refs and any newer checkpoints.
@@ -30,7 +33,7 @@ The baseline original 132 tests and build passed at the base commit. With OPS-00
 
 ## Next action
 
-Check current GitHub main and CI/Vercel status. Close OPS-001 only with evidence; then await the next project-owner task (suggest AI-001 or SEC-001). Use the template below to replace the checkpoint when resuming later work.
+Check current GitHub main and CI/Vercel status. OPS-001 is complete; await the next project-owner task (suggest AI-001 or SEC-001), then use the template below to record the next checkpoint.
 
 ## Checkpoint template
 

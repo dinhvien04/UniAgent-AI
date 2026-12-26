@@ -4,7 +4,7 @@ Update this file and HANDOFF.md when accepting, pausing, finishing or handing ov
 
 | ID | Priority | Status | Scope / acceptance criteria |
 | --- | --- | --- | --- |
-| OPS-001 | P0 | IMPLEMENTED | Repository handoff instructions, checkpoint docs, automated status report, tests and GitHub Actions workflow. Verify CI for the release SHA. |
+| OPS-001 | P0 | DONE | Repository handoff instructions, checkpoint docs, automated status report and six regression tests. Verified at c3cb7cb: [CI passed](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51870466093), production READY, API GET 200. |
 | AI-001 | P0 | BACKLOG | Independent Vietnamese/English RAG evaluation; report recall and misses without reusing tuning fixtures as independent data. |
 | SEC-001 | P0 | BACKLOG | Audit prompt injection, tool intent/argument validation, request bounds and quota controls; add regression coverage without weakening approval. |
 | AI-002 | P1 | BACKLOG | Improve multi-turn retrieval and workspace reasoning with measured regression tests. |
