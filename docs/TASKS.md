@@ -1,6 +1,6 @@
 # Task queue
 
-Update this file and docs/HANDOFF.md when accepting, pausing, finishing or handing over a task. Do not start backlog tasks merely because they are listed here: obtain the project owner's scope first. Use a separate branch for unfinished work and a single active owner per task.
+Coordinator-owned global queue. Active agents record progress in their own role worklog per [WORKSTREAMS.md](WORKSTREAMS.md); use tested direct-main commits. Do not start unrelated backlog tasks. One active owner per scope.
 
 | ID | Priority | Status | Scope / acceptance criteria |
 | --- | --- | --- | --- |
@@ -14,8 +14,9 @@ Update this file and docs/HANDOFF.md when accepting, pausing, finishing or handi
 | UI-006 | P0 | DONE | Correct detached Vietnamese diacritics using local licensed Lora display face, safe fallback, verified cmap and browser shaping. Released at `e3b6c5a`: 155 tests/build PASS, [Handoff CI](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51898765538), [browser CI](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51898765527), [Vercel success](https://vercel.com/dinhvien04s-projects/uniagent-ai/CF5YzsgYF1sjVCHihspgLtoHngki), matching production CSS/JS/font bytes and independent eight-route Vietnamese smoke. Owner device confirmation remains recommended. |
 | AI-001 | P0 | BLOCKED | Offline evaluation merged via PR #3: frozen 92-prompt VI/EN holdout across 19 subjects, real lexical/gated metrics and misses, CLI and regression tests. [Evaluation report](RAG_EVALUATION.md). V2 independent holdout and experimental ranking gates added by AI-002; candidates fail gates, default remains conservative. Fresh V2 BGE-M3 review: runtime Recall@8 30/38, 7/12 abstention; experimental hybrid gate FAIL. See AI_AGENT_EVALUATION.md. |
 | SEC-001 | P0 | DONE | Bounded API/provider JSON, strict tool schemas, conservative intent routing, per-instance rate/concurrency caps, payload-bound approval and 17 security regressions. All 179 local tests and build passed; [audit](SECURITY_AUDIT.md). Merged PR #4 at 5831255; exact main CI/browser PASS. Real provider acceptance tracked in AI-002. |
-| AI-002 | P1 | BLOCKED | Integrated PR #5 + #6 on work/AI-002-integrated-review. 235 local tests; targeted real independent multi-action fixed; multi-turn retrieval/date/approval retained. Full post-fix real suite, exact CI/browser, independent retrieval gates and Managed smoke pending. See HANDOFF. |
-| DATA-001 | P1 | BACKLOG | Expand sourced, original academic notes; regenerate and validate the vector index. |
+| AI-002 | P1 | IN_PROGRESS | Integrated #5/#6 via #7 released on main 12d994f; 235 tests, exact CI/browser and Vercel READY. Targeted real multi-action fixed. Continue full post-fix live agent and Managed smoke in AI workstream. |
+| UI-007 | P1 | IN_PROGRESS | Scoped UI usability/accessibility improvement within Folio; verify mobile and bilingual workflows. UI workstream. |
+| DATA-001 | P1 | IN_PROGRESS | Expand sourced, original academic notes; regenerate and validate the vector index. |
 | DOC-001 | P1 | BACKLOG | Evaluate safe PDF/DOCX extraction with file limits and clear privacy controls. |
 | PERF-001 | P2 | BLOCKED | Scoped fast paths, context projection and lexical reuse implemented in AI-002 candidate; measured synthetic payload and request counts. Real inference via connector verified, but actual production latency/timeout/token budget assessment remains outstanding; connector overhead is not production timing. |
 

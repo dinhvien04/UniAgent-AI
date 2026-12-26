@@ -10,5 +10,7 @@ For any frontend/UI/UX task, also read [DESIGN.md](DESIGN.md) and [skills/uniage
 Verify the latest GitHub commit and its Handoff CI run. Only work on the
 authorized task, preserve existing features and other contributors' work,
 never expose credentials or private data, and validate changes before
-releasing them. Checkpoint unfinished work in a safe `work/...` branch
-and update the docs. Confirm Vercel deploys the intended commit after release.
+releasing them. Owner-authorized workflow: commit tested, scoped changes directly
+to `main` without PRs or a separate manual review. Read [WORKSTREAMS.md](docs/WORKSTREAMS.md)
+for file ownership and safe concurrent pushes. Use a separate checkpoint only
+for unfinished/unsafe work. Confirm Vercel deploys the intended commit after release.

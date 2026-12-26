@@ -4,13 +4,22 @@ This repository is the source of truth for UniAgent AI (Cosmo Hacks 2026).
 Repository: https://github.com/dinhvien04/UniAgent-AI
 Production: https://uniagent-ai-mu.vercel.app/
 
+## Owner-authorized direct-main workflow (2026-12-26)
+
+The owner is the sole maintainer and has chosen direct commits to `main` by three independent workstreams. Do not open PRs, request separate manual review, or repeat the same full review across agents for routine scoped fixes. Read [WORKSTREAMS.md](WORKSTREAMS.md) for assigned files, priorities and per-role checkpoint files. Existing historical PR-specific instructions are historical, not current process.
+
+- Fetch the latest main before starting and again immediately before publishing. Make only your scoped changes; never force-push. If main advances, rebase/reapply only your own edits to the new head, verify that no other contributor's edits are overwritten, rerun affected tests, and use a normal fast-forward or a compare-and-swap ref update. When files overlap or conflict, coordinate rather than silently replace them.
+- Run tests/build and relevant feature validation once for the actual candidate; keep changes small and production-safe. Push directly to main only when the change is ready. If blocked, keep unsafe/unfinished changes off main. No requirement for a new PR.
+- Each workstream writes only its own `docs/WORKLOG-*.md`. Global handoff/task/status documents are owned by the coordinator, unless explicitly assigned; don't overwrite them concurrently. Check actual main and deployment status, not just a previous chat.
+- Vercel automatically deploys main. Confirm exact commit CI and READY deployment after the push. No need to independently redeploy or promote an older preview. If a deployment fails, repair the scoped change or report the blocker; do not revert other agents' commits.
+
 ## Start or resume a task
 
 1. Fetch the latest `main` from GitHub. Do not rely on a prior chat or stale copy. Preserve any existing uncommitted work; never reset or overwrite it to synchronize.
 2. Read `docs/HANDOFF.md` (last human/agent checkpoint), `docs/TASKS.md` (work queue), `docs/PROJECT_STATUS.md` (durable status), `docs/ARCHITECTURE.md` `docs/CHANGELOG.md` and `docs/UI_UX_GUIDELINES.md`. Inspect the actual code and recent commits before changing anything. These documents are context, not authorization to start unrelated work.
 3. Check [Handoff CI](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/handoff.yml) for the exact current commit. The generated report is the source of truth for test/build results, counts, index metadata and branch/SHA. Do not confuse an older successful workflow with the latest commit. If the report is unavailable, run `npm run handoff` locally.
 4. Check the active task's branch, commit, changed files, blockers and verification notes. If a task is assigned to another contributor or a work branch is ahead of main, coordinate or continue that branch with authorization rather than duplicating or overwriting work.
-5. Start only the task requested by the project owner. Use a descriptive branch such as `work/AI-001-retrieval-eval` for incomplete work; avoid simultaneous edits to the same files.
+5. Start only the task requested by the project owner. Use the direct-main workflow above; avoid simultaneous edits to the same files.
 
 ## Development rules
 
@@ -24,10 +33,10 @@ Production: https://uniagent-ai-mu.vercel.app/
 
 ## Checkpoint before finishing or handing over
 
-- Update `docs/HANDOFF.md` with the goal, exact progress, changed files, verification evidence (including failures), known issues, next action and any required owner decision. Update `docs/TASKS.md` status; update other project docs when their facts change.
-- If unfinished, checkpoint the reviewed, safe changes in a `work/...` branch and push that branch. Put its name and last known base/commit in the handoff. Do not push secrets or broken work to `main`. Handoff notes cannot recover files left only in a previous chat or local machine.
-- Run `npm run handoff` to generate a fresh status report. CI also generates a report and uploads it for each main/work-branch push and pull request.
-- After all checks pass and the owner has authorized release, merge/push reviewed work to `main`, confirm the GitHub workflow result for the exact SHA, and verify the Vercel deployment. Do not claim deployment based solely on a local build.
+- Update the assigned role-specific worklog with goal, exact progress, changed files, tests (including failures), known issues and next steps. The coordinator updates shared HANDOFF/TASKS/status.
+- If unfinished, record the blocker and safe checkpoint; a temporary work branch is optional only when necessary to preserve unfinished work. Do not push secrets or broken work to `main`.
+- Use `npm run handoff` when needed; it runs tests/build. CI generates the same report on main pushes. Do not repeat identical runs solely for paperwork.
+- After scoped checks pass, push directly to `main` (owner has authorized routine releases), confirm exact GitHub CI and Vercel deployment. Do not claim deployment based solely on local build.
 - End with the actual commit/branch (or explain why it could not be pushed), test/build result, production status when applicable, and next step. A new chat should be able to resume from the repository without private session history.
 
 ## Short resume prompt
@@ -35,9 +44,9 @@ Production: https://uniagent-ai-mu.vercel.app/
 ```text
 Read AGENTS.md, docs/AGENTS.md, docs/HANDOFF.md, docs/TASKS.md, docs/PROJECT_STATUS.md and docs/ARCHITECTURE.md
 in dinhvien04/UniAgent-AI. Fetch the latest main and inspect the latest
-Handoff CI report for its exact SHA. Identify the active task / work
-branch, check its source and known blockers, and continue only the
-authorized work. Checkpoint progress and validate any change before
-release; never expose credentials or delete existing functionality.
+Handoff CI report for its exact SHA. Read docs/WORKSTREAMS.md and your
+assigned worklog. Continue only your scope; validate and fast-forward
+main without PRs, never force-push or overwrite parallel changes.
+Never expose credentials or delete existing functionality.
 For UI tasks also read DESIGN.md and skills/uniagent-ui/SKILL.md.
 ```

@@ -1,6 +1,14 @@
 # Contributor handoff — UniAgent AI
 
-## Current checkpoint — AI-002 integrated review (PRs #5 + #6)
+## Current checkpoint — released integration and direct-main workflow
+
+**Date:** 2026-12-26. Verified release `12d994f8c01d3b3ebd8e68054de00f2f8a9702bc` on main; PR #7 merged all of #5 and #6, all three PRs are closed/merged and no open PRs at verification. Exact tree matches the tested integration commit `5db5c2e`. [Handoff CI PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51954432485), [UI browser CI PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51954432466), [Vercel production READY](https://vercel.com/dinhvien04s-projects/uniagent-ai/2qoqf2Rx9LAvmCnyKrbsCyFPD4cv). 235 local tests PASS; targeted real Cloudflare connector tests verified multi-action and read-only topic switching. This release is not proof of full Managed smoke or independent RAG acceptance.
+
+Owner has explicitly chosen direct-main development with three separate AI sessions and no routine PR/manual review cycle. Read [WORKSTREAMS.md](WORKSTREAMS.md) and updated AGENTS for scope, shared-file ownership and safe direct pushes. UI, AI, and RAG each maintain their own worklog; the coordinator manages shared docs. Existing review/branch instructions below are historical. Continue known quality work from the released main instead of reopening closed PRs. No secret sharing, no forced updates, no broken changes to main.
+
+--- 
+
+## Historical checkpoint — AI-002 integrated review (PRs #5 + #6)
 
 **Date:** 2026-12-26 · **Status: BLOCKED for production; integrated candidate pending exact CI and full live acceptance.** Branch `work/AI-002-integrated-review`; base main `5831255f6141fcec1e1de235ae65065b8b015173`. Merged source from exact PR #5 head `2ab2f4104d07bfef7e9a1c8110e160cdcdb4ff4a` and PR #6 head `20bf0a89a2518d8050b632154841c00443efd3cb`. Both original branches preserved; integration commit records both parents. No force push, no new secrets, no corpus/index, provider, UI design or storage changes.
 
