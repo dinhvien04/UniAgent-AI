@@ -15,3 +15,10 @@ Per-role logs: `docs/WORKLOG-AI.md`, `docs/WORKLOG-RAG.md`, `docs/WORKLOG-UI.md`
 Publishing protocol: fetch main, work in scope, run npm test/build and relevant targeted validation, fetch again; if advanced, reapply only your own changes on top, never force push/overwrite. Commit/push tested work directly to main. Verify exact CI and Vercel deployment. If a newer valid commit supersedes yours, check your commit is an ancestor of new main and the eventual production commit. No manual deployment duplication, no PR unless owner requests one. Stop unsafe, untested or conflicting changes; preserve them as a safe checkpoint rather than pushing broken production.
 
 Full post-fix Managed API live acceptance is still outstanding, as is independent RAG ranking acceptance. Current live-provider limitations are not hidden by release. Do not expose access codes/API tokens or weaken approval rules to make tests pass.
+
+## Competition enhancement sprint (owner authorized, 2026-12-26)
+
+- Coordinator / Tech Lead owns P0 live inference verification and any needed API Cloudflare, tool-validation, and provider transport fixes during this sprint. AI workstream should not modify those paths while P0 smoke is running; own independent adaptive-learning algorithms, study planning, weaknesses, spaced repetition, and progress analytics in dedicated modules/tests. Coordinate new UI contracts in worklogs.
+- RAG workstream: curated academic breadth and bilingual retrieval, incremental real embeddings, independent candidate acceptance. Do not activate failed rankers or unindexed notes.
+- UI workstream: Folio learning cockpit, adaptive-planning/analytics UI, demo-ready onboarding, mobile/bilingual/accessibility; integrate genuine state, not fabricated metrics.
+- Direct main remains in effect. Track P0 in [WORKLOG-P0.md](WORKLOG-P0.md); the three workstreams keep their own logs. Avoid conflicting changes, use current main and normal fast-forward commits.
