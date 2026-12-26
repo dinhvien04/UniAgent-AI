@@ -1,6 +1,6 @@
 # SEC-001 — agent security audit and regression coverage
 
-Scope: UniAgent 4.0, base main `4470d6d7d56bbde423318d7ceb3e85dd76d38ddc`. Changes are on a review branch, not a production release.
+Scope: UniAgent 4.0, base main `4470d6d7d56bbde423318d7ceb3e85dd76d38ddc`. Changes merged via PR #4 at `5831255f6141fcec1e1de235ae65065b8b015173`. Exact main Handoff/browser CI and Vercel commit status succeeded; no independent live-provider verification.
 
 | Finding | Implemented control | Remaining boundary |
 | --- | --- | --- |
@@ -16,5 +16,9 @@ No new data is stored on a server; the app still uses the existing authorized co
 ## Verification and limits
 
 - 17 added tests cover early Content-Length rejection, actual bytes even with understated length, split and invalid UTF-8, JSON limits, cross-origin metadata, schema mismatches, numeric compatibility, malformed nested data, negative/quoted/mixed intent, stale clarification, injected notes and disallowed tools, oversized upstream replies, approval tampering, account/global window and concurrency controls, and permit release after provider failures.
-- Existing 162 tests remain green (179 total). Syntax/build verification and local HTTP smoke (split Vietnamese UTF-8, oversized request) passed. Provider tests use synthetic fixtures/mocks, not real inference. Exact branch CI and owner release verification remain required per AGENTS.md.
+- Existing 162 tests remain green (179 total). Syntax/build verification and local HTTP smoke (split Vietnamese UTF-8, oversized request) passed. Provider tests use synthetic fixtures/mocks, not real inference. Exact branch [Handoff](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51900214000) and [browser](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51900214054) passed; exact main [Handoff](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51900397952) and [browser](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51900398064) passed. Vercel commit status success.
 - Remaining: evaluate real provider tool-schema compatibility and adversarial examples in an authorized environment; consider deployment-level rate and spend limits using an appropriate shared store if multi-instance requirements justify an architecture change. This is a scoped hardening pass, not a penetration test or a claim of injection immunity.
+
+## AI-002 integrated review (unreleased)
+
+Pure independent clauses receive separate bounded proposal validation and account/global limiter permits, up to three non-exact operations. Never execute proposals; unchanged local approval signature and revalidation. Read-only focus and previous assistant text do not grant tools. Mixed read/write remains a combined request with partial-result handling. See HANDOFF for exact tests and limitations.

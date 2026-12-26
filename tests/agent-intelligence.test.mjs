@@ -62,18 +62,39 @@ test('multi-intent scopes do not cross-product verb and object; exact plans retu
 });
 test('multi action model cannot widen scopes or claim mutation; partial response flagged',async()=>{
  const q='Tạo task ôn AI ngày mai và xóa task Practice chart selection nếu phù hợp';
+ let count=0;
  const r=await handle(request(q,[],ctx(q),'ac'),{},async(_,opt)=>{
-  const p=JSON.parse(opt.body);assert.deepEqual(p.tools.map(t=>t.function.name),['create_task','remove_task']);
-  return calls([['create_task',{title:'Ôn AI',date:TOMORROW,priority:'medium',minutes:30}],['remove_course',{courseId:'c1'}]],'Đã xóa môn học thành công.');
+  count++;const p=JSON.parse(opt.body);assert.deepEqual(p.tools.map(t=>t.function.name),['remove_task']);
+  return calls([['remove_course',{courseId:'c1'}]],'Đã xóa môn học thành công.');
  });
- const j=await r.json();assert.equal(r.status,200);assert.deepEqual(j.actions.map(a=>a.name),['create_task']);
+ const j=await r.json();assert.equal(count,1);assert.equal(r.status,200);assert.deepEqual(j.actions.map(a=>a.name),['create_task']);
  assert.match(j.reply,/chưa có dữ liệu nào được thay đổi/i);assert.match(j.reply,/Một phần yêu cầu/);assert.doesNotMatch(j.reply,/Đã xóa môn học/);
 });
-test('repeated identical tool requests require one-to-one proposal coverage',async()=>{
+test('repeated identical tools get distinct scoped provider requests and one-to-one coverage',async()=>{
  const q='Sửa task Review smart contract architecture thành 30 phút ưu tiên thấp và sửa task Practice chart selection thành 20 phút ưu tiên cao';
  assert.deepEqual(analyzeIntent(q).clauses.map(c=>c.tools),[['edit_task'],['edit_task']]);
- const r=await handle(request(q,[],ctx(q),'ad'),{},async()=>calls([['edit_task',{taskId:'t1',minutes:30}]],'Done'));
- assert.match((await r.json()).reply,/Một phần yêu cầu/);
+ const seen=[];
+ const r=await handle(request(q,[],ctx(q),'ad'),{},async(_,opt)=>{
+  const p=JSON.parse(opt.body);assert.deepEqual(p.tools.map(t=>t.function.name),['edit_task']);
+  const latest=p.messages.at(-1).content;seen.push(latest);
+  return calls([['edit_task',latest.includes('Review smart')?{taskId:'t1',minutes:30,priority:'low'}:{taskId:'t3',minutes:20,priority:'high'}]],'Done');
+ });
+ const j=await r.json();assert.equal(r.status,200);assert.equal(seen.length,2);
+ assert.deepEqual(j.actions.map(a=>[a.taskId,a.minutes,a.priority]),[['t1',30,'low'],['t3',20,'high']]);
+ assert.doesNotMatch(j.reply,/Một phần yêu cầu/);
+});
+test('repeated provider failure reports only the successfully prepared clause',async()=>{
+ const q='Sửa task Review smart contract architecture thành 30 phút ưu tiên thấp và sửa task Practice chart selection thành 20 phút ưu tiên cao';
+ const r=await handle(request(q,[],ctx(q),'bc'),{},async(_,opt)=>{
+  const p=JSON.parse(opt.body);
+  return p.messages.at(-1).content.includes('Review smart')?calls([['edit_task',{taskId:'t1',minutes:30,priority:'low'}]]):new Response('',{status:503});
+ });
+ const j=await r.json();assert.equal(j.actions.length,1);assert.match(j.reply,/Một phần yêu cầu/);
+});
+test('more than three non-exact operations do not fan out to the provider',async()=>{
+ const q=Array.from({length:4},(_,i)=>'Sửa task Unknown '+i+' theo yêu cầu mới').join('; ');
+ const j=await (await handle(request(q,[],ctx(q),'bd'),{},never)).json();
+ assert.deepEqual(j.actions,[]);assert.match(j.reply,/3/);
 });
 test('bounded multi-turn clarification restores original request and slots without stale history',async()=>{
  const h=[{role:'user',text:'Tạo task ôn Blockchain'},{role:'assistant',text:'Bạn muốn hạn ngày nào?'},{role:'user',text:'Ngày mai'},{role:'assistant',text:'Bạn muốn bao nhiêu phút?'}];

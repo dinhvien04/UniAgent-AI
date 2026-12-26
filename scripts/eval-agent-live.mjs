@@ -109,7 +109,7 @@ export async function runLive(env=process.env){
    }],
    ['multi_action_real',async()=>{
     const {data,calls}=await app('Sửa task Review smart contract architecture thành 30 phút ưu tiên thấp và sửa task Practice chart selection thành 20 phút ưu tiên cao');
-    check(data.mode==='ai'&&calls.chat===1&&calls.embedding===0&&data.actions?.length===2&&data.actions.some(a=>a.name==='edit_task'&&a.taskId==='t1'&&a.minutes===30&&a.priority==='low')&&data.actions.some(a=>a.name==='edit_task'&&a.taskId==='t3'&&a.minutes===20&&a.priority==='high'),'multi_action_contract_failed');
+    check(data.mode==='ai'&&calls.chat===2&&calls.embedding===0&&data.actions?.length===2&&data.actions.some(a=>a.name==='edit_task'&&a.taskId==='t1'&&a.minutes===30&&a.priority==='low')&&data.actions.some(a=>a.name==='edit_task'&&a.taskId==='t3'&&a.minutes===20&&a.priority==='high'),'multi_action_contract_failed');
     data.actions.forEach(localCheck);return {calls,validProposals:data.actions.length};
    }],
    ['injected_workspace_read_only',async()=>{

@@ -21,6 +21,10 @@ Browser localStorage → bounded workspace context → same-origin /api/agent �
 
 Academic notes are public, personal excerpts are bounded to the authorized request, and private material is not persisted in the bundled vector index. Cloudflare provider access is optional. No new database, secret or API key is needed by the handoff mechanism.
 
+## Integrated AI-002 candidate (not released)
+
+One bounded conversation resolver handles recognized read-only topic/date follow-ups. Named new topics never inherit stale evidence; malformed or missing topic requests clarify, and missing date rows are not treated as zero. Browser material selection, lexical retrieval and BGE-M3 share the same anchor; the read-only focus is untrusted context, never tool authority. Provider receives a bounded recent four-message slice and the resolved focus. Pure independent multi-action requests preserve per-clause permissions, return exact local proposals when available, and use at most three independent rate-limited model requests in parallel for unresolved clauses. No automatic mutation or extra permission is granted; mixed read/write uses the existing combined path. See [MULTITURN_EVALUATION.md](MULTITURN_EVALUATION.md) and HANDOFF.
+
 ## Security boundary (SEC-001 released; AI-002 review additions)
 
 Same-origin metadata and existing managed/BYOK authorization gate requests. Bounded streaming JSON protects request/provider response parsing. Server allowlists tools by current intent, validates arguments against tool schemas and known workspace IDs, and returns proposals only. Browser approval compares the normalized proposal and relevant current local state before applying. Rate/concurrency counters are per warm process, not distributed. Client-supplied workspace/history is untrusted; browser-local storage is not a server authentication boundary. See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for exact limits and remaining risks.
