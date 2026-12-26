@@ -1,7 +1,9 @@
 import {translate,readLanguage,writeLanguage,languageLocale} from './i18n.js';
 import {icon,metricIcons} from './ui.js';
 import {KNOWLEDGE,REFERENCES,CATEGORIES,searchKnowledge,knowledgeSources,knowledgeFallback} from './knowledge.js';
-import {workspaceContext,materialSearch,prepareAction,applyWorkspaceAction,recordPractice,deterministicAnswer,workspaceAnswer,routeIntent} from './workspace-agent.js';
+import {referenceQuery} from './conversation.js';
+import {preciseProposals} from './precise-agent.js';
+import {workspaceContext,materialSearch,prepareAction,applyWorkspaceAction,recordPractice,deterministicAnswer,workspaceAnswer,routeIntent,analyzeIntent} from './workspace-agent.js';
 import {COLORS,newId,dateKey,addDays,daysBetween,validDate,fmtDate as coreFmtDate,dueLabel as coreDueLabel,clean,makeTask,initialState,sampleState,weightedGPA,makePlan,retrieve,makeFlashcards,makeQuiz,completeTask,validateImport} from './core.js';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const key='uniagent-workspace-v1', app=$('#app'), modal=$('#modal');
@@ -152,17 +154,23 @@ function chatHistory(){
 async function sendChat(prompt){
  if(busy||typeof prompt!=='string'||!prompt.trim())return;
  const history=chatHistory();chat.push({role:'user',text:prompt});busy=true;render();
- // Follow-up questions use previous user turn for retrieval, but route only the latest intent.
- const prior=history.filter(m=>m.role==='user').at(-1)?.text||'';
- const retrievalQuery=prompt.length<90?prompt+' '+prior.slice(0,300):prompt;
- const ctx=workspaceContext(state,retrievalQuery,{today:today(),history,page:view,mode:sessionAI.mode});
+ // Only explicitly referential questions inherit a bounded topic (workspaceContext).
+ const ctx=workspaceContext(state,prompt,{today:today(),history,page:view,mode:sessionAI.mode});
  try{
   const exact=workspaceAnswer(prompt,state,ctx);
   if(exact){chat.push({role:'assistant',text:exact,sources:[],mode:'workspace'})}
   else if(sessionAI.mode==='local'){
-   const kb=searchKnowledge(prompt,{history,limit:4});
+   const intent=analyzeIntent(prompt,history),proposals=preciseProposals(intent,ctx);
+   if(intent.overflow)chat.push({role:'assistant',text:language==='vi'?'Tối đa 8 yêu cầu độc lập trong một lượt. Hãy chia thành các lượt nhỏ hơn.':'Please split requests into at most 8 independent operations per turn.',sources:[]});
+   else if(proposals.length){
+    const actions=[],errors=[];
+    for(const raw of proposals){try{const p=prepareAction(raw,state,today());actions.push({...p.action,id:newId(),detail:p.detail,signature:p.signature})}catch(e){errors.push(tr(e.message))}}
+    chat.push({role:'assistant',text:(language==='vi'?'Đề xuất từ dữ liệu cục bộ; chưa thay đổi dữ liệu. Hãy kiểm tra và xác nhận.':'Local proposals only; no data has changed. Review and approve each proposal.')+(errors.length?'\n\n'+errors.join(' '):''),sources:[],actions,mode:'workspace'});
+   }else{
+   const kb=searchKnowledge(referenceQuery(prompt,history),{limit:4});
    const useKb=kb.length&&!ctx.sources.length&&routeIntent(prompt,history).kind==='read';
    chat.push(useKb?{role:'assistant',text:knowledgeFallback(kb,prompt),sources:knowledgeSources(kb),mode:'knowledge'}:{role:'assistant',text:localReply(prompt,ctx.sources,ctx),sources:[]})
+   }
   }
   else{
    const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,config:sessionAI,context:ctx})});

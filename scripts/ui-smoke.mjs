@@ -116,10 +116,17 @@ try{
     // In-app navigation keeps the configured session, unlike a page reload.
     if(drawer)await p.locator('#menu').click();await p.locator('[data-view="assistant"]').click();
     await p.locator('#prompt').fill('What is my GPA?');await p.locator('#chat-form button[type=submit]').click();await p.locator('.chat-message.assistant').nth(1).waitFor();assert.match(await p.locator('.chat-message.assistant').nth(1).textContent(),/GPA/i);
+    // Local Vietnamese command uses the real deterministic planner and approval card, no network.
+    const localBefore=await taskCount();
+    await p.locator('#prompt').fill('tao cv Browser local revision ngay mai 45p uu tien cao');await p.locator('#chat-form button[type=submit]').click();
+    await p.locator('.action-card').last().waitFor();assert.match(await p.locator('.action-card').last().textContent(),/Browser local revision/);
+    assert.equal(await taskCount(),localBefore,'local proposal must not mutate workspace');
+    await p.locator('.action-card [data-action="apply-action"]').last().click();await p.getByRole('button',{name:'✓ Applied',exact:true}).last().waitFor();
+    assert.equal(await taskCount(),localBefore+1);
     // Mock only the server response: exercise real preview and approval logic without live keys/cost.
     await p.route('**/api/agent',async route=>{if(route.request().method()!=='POST')return route.continue();await route.fulfill({json:{reply:'Sample test proposal',actions:[{name:'create_task',title:'Browser approved task',courseId:'',date:new Date().toISOString().slice(0,10),priority:'medium',minutes:15}]}})});
     await view(p,'settings');await p.locator('#mode').selectOption('byok');await p.locator('#f-accountId').fill('0'.repeat(32));await p.locator('#f-token').fill('mock-test-token-not-a-secret');await p.locator('#ai-form button[type=submit]').click();
-    if(drawer)await p.locator('#menu').click();await p.locator('[data-view="assistant"]').click();const prior=await taskCount();await p.locator('#prompt').fill('Create a task for revision');await p.locator('#chat-form button[type=submit]').click();await p.locator('.action-card').last().waitFor();assert.equal(await taskCount(),prior);await p.locator('.action-card [data-action="apply-action"]').last().click();await p.getByRole('button',{name:'✓ Applied',exact:true}).waitFor();assert.equal(await taskCount(),prior+1);
+    if(drawer)await p.locator('#menu').click();await p.locator('[data-view="assistant"]').click();const prior=await taskCount();await p.locator('#prompt').fill('Create a task for revision');await p.locator('#chat-form button[type=submit]').click();await p.locator('.action-card').last().waitFor();assert.equal(await taskCount(),prior);await p.locator('.action-card [data-action="apply-action"]').last().click();await p.getByRole('button',{name:'✓ Applied',exact:true}).last().waitFor();assert.equal(await taskCount(),prior+1);
     await p.emulateMedia({reducedMotion:'reduce'});await view(p,'review');assert.equal(await p.locator('.flashcard-inner').evaluate(el=>getComputedStyle(el).animationName),'none');
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
     // Exercise backup export and safe reset confirmation using only the isolated sample workspace.

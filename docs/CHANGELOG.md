@@ -2,7 +2,11 @@
 
 Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
 
-## 2026-12-26 — SEC-001, agent security hardening (review branch)
+## 2026-12-26 — AI-002, comprehensive agent intelligence (blocked review branch)
+
+- Clause-scoped multilingual intent, local task creation and independent action proposals, bounded clarification, consistent reference retrieval, provenance/citation and response guardrails, compact context, frozen v2 RAG evaluation and explicit real Workers AI suite. 211 offline tests pass; experimental retrieval candidates fail non-regression and remain evaluation-only. Actual live attempts BLOCKED (0 requests); no release. See AI_AGENT_EVALUATION.md.
+
+## 2026-12-26 — SEC-001, agent security hardening (merged PR #4)
 
 - Bound streamed API request and upstream JSON, preserve split UTF-8 in local HTTP, reject cross-site metadata, enforce schema and intent gates, add process-local rate/concurrency caps, bind normalized proposal to approval and add 17 regression tests. No release or live provider claim; see security audit.
 

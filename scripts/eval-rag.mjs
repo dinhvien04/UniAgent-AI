@@ -5,9 +5,10 @@ import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {KNOWLEDGE, KNOWLEDGE_VERSION, searchKnowledge} from '../public/knowledge.js';
 import {routeIntent} from '../public/workspace-agent.js';
-import {EMBEDDING_MODEL, indexMetadata, embedText, hybridRank, semanticQuery, shouldEmbed, vectorNorm} from '../lib/semantic.js';
+import {EMBEDDING_MODEL, indexMetadata, embedText, hybridRank, experimentalHybridRank, experimentalLexicalRank, lexicalRank, semanticQuery, shouldEmbed, vectorNorm} from '../lib/semantic.js';
 import shards from '../lib/vectors/index.js';
 import {cases, HOLDOUT_VERSION} from '../tests/rag-holdout.mjs';
+import {casesV2,HOLDOUT_VERSION_V2} from '../tests/rag-holdout-v2.mjs';
 
 const docs = new Map(KNOWLEDGE.map(note => [note.id, note]));
 const ks = [1, 3, 8];
@@ -114,18 +115,22 @@ function summarizePairs(rows) {
 export function evaluateRag(dataset = cases, vectors = null) {
   validateDataset(dataset);
   if (vectors !== null && !(vectors instanceof Map)) throw Error('Expected fresh query vectors');
-  const modes = ['lexical', 'gatedLexical', ...(vectors ? ['hybrid'] : [])];
+  const modes = ['lexical', 'gatedLegacyLexical', 'gatedLexical', 'experimentalLexical', ...(vectors ? ['hybrid','experimentalHybrid'] : [])];
   const rows = dataset.map(c => {
     const {route, enabled} = gating(c);
     const lexical = searchKnowledge(c.query, {limit:maxK,history:[]});
     const rankings = {
       lexical: result(c, lexical, 'lexical'),
-      gatedLexical: result(c, enabled ? lexical : [], enabled ? 'lexical' : 'none')
+      gatedLegacyLexical: result(c, enabled ? lexical : [], enabled ? 'lexical' : 'none'),
+      gatedLexical: result(c, enabled ? lexicalRank(c.query,{limit:maxK}) : [], enabled ? 'lexical' : 'none'),
+      experimentalLexical: result(c,enabled?experimentalLexicalRank(c.query,{limit:maxK}):[],enabled?'experimental-lexical':'none')
     };
     if (vectors) {
       if (enabled && !vectorNorm(vectors.get(c.id))) throw Error('Missing or invalid fresh vector for ' + c.id);
       const ranked = enabled ? hybridRank(c.query, vectors.get(c.id), {limit:maxK,history:[]}) : {rows:[],strategy:'none',denseTop:null};
       rankings.hybrid = {...result(c, ranked.rows, ranked.strategy), denseTop:ranked.denseTop === null ? null : round(ranked.denseTop)};
+      const candidate=enabled?experimentalHybridRank(c.query,vectors.get(c.id),{limit:maxK}):{rows:[],strategy:'none',denseTop:null};
+      rankings.experimentalHybrid={...result(c,candidate.rows,candidate.strategy),denseTop:candidate.denseTop===null?null:round(candidate.denseTop)};
     }
     return {...c, category:c.targets.length ? docs.get(c.targets[0]).category : null, route, enabled, rankings};
   });
@@ -139,7 +144,14 @@ export function evaluateRag(dataset = cases, vectors = null) {
       [kind, summarizeRankings(flat.filter(r => r.kind === kind))]));
     summaries[mode] = {overall:summarizeRankings(flat), byLanguage, byCategory, byNegativeKind, pairedHitsAt8:summarizePairs(flat)};
   }
-  return {holdoutVersion:HOLDOUT_VERSION, datasetSha256:digest(JSON.stringify(dataset)), corpusVersion:KNOWLEDGE_VERSION,
+  const compare=(baseline,candidate)=>{
+    const a=summaries[baseline].overall,b=summaries[candidate].overall;
+    const metrics=['hit@1','recall@3','recall@8','abstention'];
+    const regressions=metrics.filter(k=>a[k]!==null&&b[k]!==null&&b[k]<a[k]);
+    return {baseline,candidate,status:regressions.length?'FAIL':'PASS',regressions};
+  };
+  const candidateGates=[compare('gatedLexical','experimentalLexical'),...(vectors?[compare('hybrid','experimentalHybrid')]:[])];
+  return {candidateGates,holdoutVersion:dataset===casesV2?HOLDOUT_VERSION_V2:HOLDOUT_VERSION, datasetSha256:digest(JSON.stringify(dataset)), corpusVersion:KNOWLEDGE_VERSION,
     corpusSha256:digest(JSON.stringify(KNOWLEDGE)), indexSha256:digest(JSON.stringify(shards)), index:indexMetadata, cutoffs:ks, summaries, rows};
 }
 
@@ -178,6 +190,7 @@ export function formatReport(report) {
       }
     }
   }
+  lines.push('', '## Candidate non-regression gates', '', ...report.candidateGates.map(g=>'- '+g.candidate+': '+g.status+(g.regressions.length?' ('+g.regressions.join(', ')+')':'')));
   if (!modes.includes('hybrid')) lines.push('', 'Hybrid: NOT MEASURED. Use --live with authorized Workers AI credentials; no substitute vectors used.');
   lines.push('', 'Limitations: manually authored paired scenarios; no independent human judgements or answer-generation checks. Results are not a population estimate.', '');
   return lines.join('\n');
@@ -186,13 +199,14 @@ export function formatReport(report) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const flags = process.argv.slice(2);
-    if (flags.some(x => !['--live','--json'].includes(x)) || new Set(flags).size !== flags.length)
-      throw Error('Usage: npm run eval:rag -- [--live] [--json]');
-    const live = flags.includes('--live');
-    const fresh = live ? await fetchLiveVectors(cases, {account:process.env.CF_ACCOUNT_ID,token:process.env.CF_AI_TOKEN}) : null;
-    const report = evaluateRag(cases, fresh?.vectors ?? null);
+    if (flags.some(x => !['--live','--json','--v2','--require-gates'].includes(x)) || new Set(flags).size !== flags.length)
+      throw Error('Usage: npm run eval:rag -- [--live] [--json] [--v2] [--require-gates]');
+    const live = flags.includes('--live'),dataset=flags.includes('--v2')?casesV2:cases;
+    const fresh = live ? await fetchLiveVectors(dataset, {account:process.env.CF_ACCOUNT_ID,token:process.env.CF_AI_TOKEN}) : null;
+    const report = evaluateRag(dataset, fresh?.vectors ?? null);
     report.embeddingSource = live ? 'Live '+EMBEDDING_MODEL+' ('+fresh.embedded+' prompts in '+fresh.requests+' bounded requests)' : 'not run (offline lexical evaluation)';
     console.log(flags.includes('--json') ? JSON.stringify(report,null,2) : formatReport(report));
+    if(flags.includes('--require-gates')&&(!live||report.candidateGates.some(g=>g.status!=='PASS')))process.exitCode=1;
   } catch (e) {
     console.error('RAG evaluation failed: '+e.message);
     process.exitCode = 1;
