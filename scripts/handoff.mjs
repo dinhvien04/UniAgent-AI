@@ -7,8 +7,8 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const requiredDocs = Object.freeze([
-  'AGENTS.md', 'HANDOFF.md', 'TASKS.md', 'PROJECT_STATUS.md',
-  'ARCHITECTURE.md', 'CHANGELOG.md'
+  'AGENTS.md', 'docs/AGENTS.md', 'docs/HANDOFF.md', 'docs/TASKS.md',
+  'docs/PROJECT_STATUS.md', 'docs/ARCHITECTURE.md', 'docs/CHANGELOG.md'
 ]);
 const REPORT_TIMEOUT = 120_000;
 const publicRef = value => typeof value === 'string' &&
@@ -136,8 +136,8 @@ export function renderReport({generatedAt, git: g, metrics: m, checks, missingDo
     '- Required handoff documents: **' + (missingDocs.length ? 'FAIL' : 'PASS') + '**',
     ...(missingDocs.length ? ['- Missing/empty: ' + missingDocs.map(code).join(', ')] : []),
     '', '## Resume this work', '',
-    '- Read [AGENTS.md](https://github.com/dinhvien04/UniAgent-AI/blob/' + commitPath + '/AGENTS.md) and the checkpoint files from the actual authorized branch. If Git is unavailable the link points to main; verify it matches the intended work.',
-    '- Confirm the latest remote SHA and CI run; read HANDOFF.md and TASKS.md for scope, unfinished work and next action.',
+    '- Read [AGENTS.md](https://github.com/dinhvien04/UniAgent-AI/blob/' + commitPath + '/AGENTS.md) and [docs/AGENTS.md](https://github.com/dinhvien04/UniAgent-AI/blob/' + commitPath + '/docs/AGENTS.md) plus the checkpoint files from the actual authorized branch. If Git is unavailable the link points to main; verify it matches the intended work.',
+    '- Confirm the latest remote SHA and CI run; read docs/HANDOFF.md and docs/TASKS.md for scope, unfinished work and next action.',
     '- If verification fails or is unavailable, run npm test and npm run build for diagnostics. This report intentionally omits raw logs.',
     '- Provider calls are mocked in automated tests unless explicitly documented; no live LLM quality or production deployment is verified by this report.',
     '- Never include API keys, access codes, private student data or sensitive logs in the handoff.', ''

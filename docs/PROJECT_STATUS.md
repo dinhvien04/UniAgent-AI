@@ -15,7 +15,7 @@ At base commit `3dbf6458aaf1e658b73fc0084b861b28797a6d1f`, the application was v
 - No account synchronization, PDF/DOCX binary parsing, distributed quota, or backend student database in the existing release.
 - User approval and revalidation are required for AI-proposed workspace mutations.
 - LLM/provider quality must be checked through authorized live tests; automated API tests generally use a mocked upstream.
-- `HANDOFF.md` is the latest contributor checkpoint, `TASKS.md` tracks work priority, and `ARCHITECTURE.md` documents the system.
+- `docs/HANDOFF.md` is the latest contributor checkpoint, `docs/TASKS.md` tracks work priority, and `docs/ARCHITECTURE.md` documents the system.
 - The automated report exposes only public project metadata and test/build summaries, not secrets, prompt text, logs, or student data.
 
 ## Release verification

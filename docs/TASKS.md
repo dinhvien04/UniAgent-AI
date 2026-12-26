@@ -1,10 +1,11 @@
 # Task queue
 
-Update this file and HANDOFF.md when accepting, pausing, finishing or handing over a task. Do not start backlog tasks merely because they are listed here: obtain the project owner's scope first. Use a separate branch for unfinished work and a single active owner per task.
+Update this file and docs/HANDOFF.md when accepting, pausing, finishing or handing over a task. Do not start backlog tasks merely because they are listed here: obtain the project owner's scope first. Use a separate branch for unfinished work and a single active owner per task.
 
 | ID | Priority | Status | Scope / acceptance criteria |
 | --- | --- | --- | --- |
 | OPS-001 | P0 | DONE | Repository handoff instructions, checkpoint docs, automated status report and six regression tests. Verified at c3cb7cb: [CI passed](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51870466093), production READY, API GET 200. |
+| OPS-002 | P0 | DONE | Consolidate handoff documentation into docs/; keep root AGENTS.md as a discovery pointer; update report paths and verify existing tests. Check current release CI separately. |
 | AI-001 | P0 | BACKLOG | Independent Vietnamese/English RAG evaluation; report recall and misses without reusing tuning fixtures as independent data. |
 | SEC-001 | P0 | BACKLOG | Audit prompt injection, tool intent/argument validation, request bounds and quota controls; add regression coverage without weakening approval. |
 | AI-002 | P1 | BACKLOG | Improve multi-turn retrieval and workspace reasoning with measured regression tests. |
@@ -12,4 +13,4 @@ Update this file and HANDOFF.md when accepting, pausing, finishing or handing ov
 | DOC-001 | P1 | BACKLOG | Evaluate safe PDF/DOCX extraction with file limits and clear privacy controls. |
 | PERF-001 | P2 | BACKLOG | Measure and reduce inference latency/quota use; retain fallback and correctness. |
 
-Status values: BACKLOG, IN_PROGRESS, BLOCKED, IMPLEMENTED (code written; verification/release may be pending), DONE (acceptance evidence recorded). Details of an active task belong in HANDOFF.md. No feature in BACKLOG is promised or deployed.
+Status values: BACKLOG, IN_PROGRESS, BLOCKED, IMPLEMENTED (code written; verification/release may be pending), DONE (acceptance evidence recorded). Details of an active task belong in docs/HANDOFF.md. No feature in BACKLOG is promised or deployed.

@@ -2,6 +2,10 @@
 
 Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
 
+## 2026-12-26 — OPS-002, documentation organization
+
+- Moved the six full handoff documents under docs/, keeping only a short root AGENTS.md entry point. Updated README, automated report links and validation tests. App behavior and workflow triggers are unchanged.
+
 ## 2026-12-26 — OPS-001, repository handoff
 
 - Added shared contributor instructions, project status, architecture, task queue and handoff checkpoint.
