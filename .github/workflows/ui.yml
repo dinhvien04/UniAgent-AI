@@ -32,9 +32,13 @@ jobs:
             npx playwright install --with-deps chromium
           fi
       - name: Test workspaces in Chromium
-        run: npm run test:ui
+        run: |
+          mkdir -p "$UI_SCREENSHOTS"
+          node scripts/build-preview.mjs "$UI_PREVIEW_HTML"
+          npm run test:ui
         env:
           UI_SCREENSHOTS: ${{ runner.temp }}/uniagent-ui
+          UI_PREVIEW_HTML: ${{ runner.temp }}/uniagent-ui/UniAgent-Folio-preview.html
       - name: Upload sample workspace screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

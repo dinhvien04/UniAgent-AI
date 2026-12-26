@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {existsSync, mkdirSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 const require = createRequire(import.meta.url);
 const {chromium} = require('playwright');
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -87,6 +87,20 @@ try{
     await click(p,'clear-data');await p.locator('#modal').waitFor();assert.ok(await taskCount()>0);await p.getByRole('button',{name:'Cancel',exact:true}).click();assert.ok(await taskCount()>0);
     await click(p,'clear-data');await p.getByRole('button',{name:'Clear workspace',exact:true}).last().click();await p.locator('#app[data-page=dashboard]').waitFor();assert.equal(await taskCount(),0);assert.equal(await p.locator('.focus-number').textContent(),'0');await screenshot(p,name+'-empty-dashboard');
     await ctx.close();console.log('PASS '+name+': 8 views × 2 themes, workflows, backup, empty state, reduced motion, navigation');
+  }
+  if(process.env.UI_PREVIEW_HTML){
+    const ctx=await browser.newContext({viewport:{width:1440,height:1000}});
+    const p=await ctx.newPage(),network=[];
+    p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url())});
+    await p.goto(pathToFileURL(process.env.UI_PREVIEW_HTML).href);
+    await p.locator('.focus-panel').waitFor();
+    for(const v of pages){await p.locator('[data-view="'+v+'"]').click();await p.locator('#app[data-page="'+v+'"]').waitFor();assert.equal(await p.locator('#app h1').count(),1);}
+    assert.equal(await p.locator('#mode option[value=byok]').isDisabled(),true);
+    await p.locator('#theme').click();assert.equal(await p.locator('body').evaluate(e=>e.classList.contains('theme-dark')),true);
+    await p.locator('[data-view="tasks"]').click();await click(p,'new-task');await p.locator('#f-title').fill('Offline preview task');await submit(p);await p.getByText('Offline preview task',{exact:true}).waitFor();
+    assert.ok(await p.evaluate(()=>localStorage.getItem('uniagent-folio-offline-preview-v1')!==null));
+    assert.deepEqual(network,[],'offline preview must not make automatic HTTP requests');
+    await ctx.close();console.log('PASS offline review HTML: eight routes, theme and local task creation; no HTTP requests');
   }
   assert.deepEqual(errors,[]);console.log('PASS browser: 80 view/theme combinations; 2 workflow suites; no JS errors');
 }finally{await browser?.close();child?.kill()}
