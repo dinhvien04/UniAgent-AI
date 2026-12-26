@@ -74,7 +74,7 @@ test('macro recall, hit, reciprocal rank and negative abstention count misses co
 test('offline report is deterministic, separates actual gate, and never claims hybrid scores',()=>{
   const report=evaluateRag();
   assert.deepEqual(report,evaluateRag());
-  assert.deepEqual(Object.keys(report.summaries),['lexical','gatedLexical']);
+  assert.deepEqual(Object.keys(report.summaries),['lexical','gatedLegacyLexical','gatedLexical','experimentalLexical']);
   assert.equal(report.datasetSha256,fixtureHash);
   assert.match(report.indexSha256,/^[a-f0-9]{64}$/);
   assert.equal(report.summaries.lexical.overall.positives,76);
@@ -85,7 +85,7 @@ test('offline report is deterministic, separates actual gate, and never claims h
   for(const row of report.rows){
     assert.equal(row.enabled,shouldEmbed(row.query,routeIntent(row.query,[])));
     assert.ok(row.rankings.lexical.ids.length<=8);
-    assert.deepEqual(row.rankings.gatedLexical.ids,row.enabled?row.rankings.lexical.ids:[]);
+    assert.deepEqual(row.rankings.gatedLegacyLexical.ids,row.enabled?row.rankings.lexical.ids:[]);
   }
   assert.match(formatReport(report),/Hybrid: NOT MEASURED/);
   assert.match(formatReport(report),/not generated-answer accuracy/);

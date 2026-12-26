@@ -7,6 +7,11 @@ on:
       - 'work/**'
   pull_request:
   workflow_dispatch:
+    inputs:
+      live_ai:
+        description: "Run authorized Cloudflare live verification (consumes quota)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -46,4 +51,39 @@ jobs:
           name: uniagent-handoff-${{ github.sha }}
           path: ${{ runner.temp }}/uniagent-handoff.md
           retention-days: 14
+          if-no-files-found: warn
+
+  live-ai:
+    name: Explicit live Workers AI verification
+    if: github.event_name == 'workflow_dispatch' && inputs.live_ai == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Run real tool contract and application smoke
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
+          CF_AI_MODEL: ${{ vars.CF_AI_MODEL }}
+        run: node scripts/eval-agent-live.mjs --live > "$RUNNER_TEMP/agent-live.json"
+      - name: Run frozen independent live embeddings
+        if: success()
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
+        run: node scripts/eval-rag.mjs --live --v2 --json --require-gates > "$RUNNER_TEMP/rag-live.json"
+      - name: Publish sanitized live verification reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: uniagent-live-verification-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/agent-live.json
+            ${{ runner.temp }}/rag-live.json
+          retention-days: 7
           if-no-files-found: warn

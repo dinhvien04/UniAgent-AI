@@ -255,3 +255,7 @@ Strategies: {"lexical":89,"none":3}.
 Hybrid: NOT MEASURED. Use --live with authorized Workers AI credentials; no substitute vectors used.
 
 Limitations: manually authored paired scenarios; no independent human judgements or answer-generation checks. Results are not a population estimate.
+
+## AI-002 follow-up (2026-12-26, review branch)
+
+The original report above remains the AI-001 baseline. A new disjoint 50-prompt paired holdout and candidate comparison were added. Improved sparse recall did not meet negative-abstention/non-regression gates; the default runtime ranking is preserved. Fresh hybrid evaluation still blocked on authorized Workers AI access. See [AI_AGENT_EVALUATION.md](AI_AGENT_EVALUATION.md) for precise results, live attempts and reproduction.
