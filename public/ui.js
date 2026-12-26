@@ -18,6 +18,15 @@ const paths = Object.freeze({
   credits:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  inbox:'<path d="M4 5h16l2 11v4H2v-4L4 5Z"/><path d="M2 16h6l2 2h4l2-2h6"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7h.01"/>',
+  edit:'<path d="m4 16 11-11 4 4L8 20H4v-4ZM13 7l4 4M14 20h6"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+  file:'<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/>',
+  upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/>',
+  close:'<path d="m6 6 12 12M18 6 6 18"/>',
+  'chevron-left':'<path d="m15 5-7 7 7 7"/>',
+  'chevron-right':'<path d="m9 5 7 7-7 7"/>',
   lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>'
 });
 export function icon(name) {
