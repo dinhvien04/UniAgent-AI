@@ -5,6 +5,16 @@ export const LANGUAGES = Object.freeze(['en','vi']);
 export const normalizeLanguage = value => value === 'vi' ? 'vi' : 'en';
 export const languageLocale = value => normalizeLanguage(value) === 'vi' ? 'vi-VN' : 'en-US';
 const VI = Object.freeze({
+  "Ctrl / ⌘ + Enter to send": "Ctrl / ⌘ + Enter để gửi",
+  "Connection error": "Lỗi kết nối",
+  "You": "Bạn",
+  "Awaiting approval": "Chờ xác nhận",
+  "Applied": "Đã áp dụng",
+  "What is my GPA?": "GPA của tôi là bao nhiêu?",
+  "Check my GPA": "Kiểm tra GPA",
+  "Which tasks are due today?": "Hôm nay có những công việc nào đến hạn?",
+  "What is due today?": "Hôm nay có việc gì đến hạn?",
+  "Ask about your notes, deadlines or grades. Start with a suggestion below, or write your own question.": "Hỏi về ghi chú, hạn nộp hoặc điểm số. Chọn một gợi ý bên dưới hoặc nhập câu hỏi của riêng bạn.",
   "Overview": "Tổng quan",
   "AI Assistant": "Trợ lý AI",
   "Assistant": "Trợ lý",
