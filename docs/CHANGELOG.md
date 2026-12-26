@@ -2,6 +2,10 @@
 
 Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
 
+## 2026-12-26 — UI-002, portable UI/UX skills
+
+- Added root DESIGN.md, a project-specific Markdown skill, curated MIT-licensed TypeUI fundamentals and nine style references, and the complete 67-entry upstream catalog index. Documented sources, precedence, optional ThreeUI research and access limits. Linked the workflow from contributor instructions and handoff; added a documentation regression test. No app code, provider configuration or runtime dependencies changed.
+
 ## 2026-12-26 — UI-001, Orbital Workspace
 
 - Redesigned the eight workspace views with shared design tokens, responsive dark/light shell, 3D dashboard motif and flashcard flip. Added local original WebP artwork, keyboard/reduced-motion improvements, optional browser smoke tool and UI contract tests. No agent, corpus or provider changes.

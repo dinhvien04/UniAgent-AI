@@ -139,3 +139,7 @@ The [Handoff CI workflow](https://github.com/dinhvien04/UniAgent-AI/actions/work
 ## Orbital Workspace — UI/UX
 
 Eight redesigned views, light/dark palettes, responsive navigation, local orbital illustration, CSS 3D flashcards and reduced-motion support. See [UI/UX standards](docs/UI_UX_GUIDELINES.md) and the [browser smoke workflow](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/ui.yml). The optional `npm run test:ui` requires a local Playwright installation; no production dependency or AI credential is required.
+
+### Shared UI/UX design skills
+
+For every authorized UI task, read [DESIGN.md](DESIGN.md), [UniAgent UI skill](skills/uniagent-ui/SKILL.md), and [UI guidelines](docs/UI_UX_GUIDELINES.md). The [shared reference library](skills/README.md) includes the original TypeUI fundamentals and nine curated style files plus the 67-entry catalog index, with license and source attribution. These Markdown files are portable between accounts without installing a plugin, and the existing Orbital CSS remains the source of truth. No new production dependency.

@@ -1,12 +1,21 @@
 # Contributor handoff — UniAgent AI
 
 **Last checkpoint:** 2026-12-26  
-**Task:** UI-001 — Orbital Workspace redesign  
-**Status:** DONE for implementation and preview acceptance; exact main CI passed; independent production route/live inference verification still outstanding.  
+**Task:** UI-002 — Portable frontend design skills (see current checkpoint below)  
+**Status:** IMPLEMENTED (documentation and test only); verify exact CI for this commit. Earlier UI-001 release acceptance is preserved below.  
 **Base commit:** `150f6f35accaf5e239225cebb6deb10b46254ef5`  
 **Tested code commit:** `8ba70170690c85e791b2bd03e03db7a682fae290` on `work/UI-001-orbital-workspace`; final release checkpoint is documentation-only. Confirm main ref and production before continuing.
 
-## Session transfer / resume checkpoint (2026-12-26)
+## Current checkpoint — UI-002 (2026-12-26)
+
+- Requested scope: research the publicly identifiable UI design skills shared by Neo Ngô, integrate reusable instructions into UniAgent AI and update the handoff for other authorized accounts. Main before this change: `d54c86db91106545db2d09533a3e1bec8b0a45f4`. Its [Handoff CI](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51883310740) and [UI browser smoke](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51883310747) both passed. The new commit's checks must be verified separately.
+- Added root `DESIGN.md` (real Orbital CSS tokens and component contracts), `skills/uniagent-ui/SKILL.md` (active project-specific agent workflow), `skills/README.md` (sources, conflict rules and task-to-reference mapping), five original TypeUI fundamentals plus overview, nine generic style instruction files and the entire 67-entry upstream catalog index. Added local MIT licenses and pinned source revisions; external examples are optional references, not product requirements. The remaining catalog entries are linked, not locally copied/activated. No runtime dependency, product code, CSS, API, credentials or deployment configuration changed.
+- Updated root and docs AGENTS, UI guidelines, README, task queue and changelog; added `tests/design-skills.test.mjs` for design documentation contracts and file references. Verification status: inspect latest Handoff CI for exact SHA, run `npm run handoff` if needed; no visual redesign was performed, so no new screenshot or live provider inference result is claimed by this task.
+- Provenance: the verified recommendation is TypeUI by Bergside, not skills authored by Neo Ngô; Facebook was not fully accessible, and indexed video titles alone cannot establish every skill he featured. ThreeUI is optional inspiration only; do not install React/Three.js or import assets without scope and license review.
+- **Next agent:** every frontend/UI/UX request must start with `AGENTS.md`, `DESIGN.md`, `skills/uniagent-ui/SKILL.md`, and `docs/UI_UX_GUIDELINES.md`. Use the map in `skills/README.md` to read only relevant TypeUI modules, retain the existing Orbital design system, preserve all functions, and verify the UI with actual browser evidence. Do not blindly mix dozens of styles or copy another product's interface. GitHub access is sufficient to read this pack; no personal skill install or TypeUI account is required.
+- Remaining work: confirm exact CI for UI-002, mark task DONE only when verified; independent production smoke/live inference remains outside this documentation task. Continue the next owner-authorized task from the queue, not an unsolicited redesign.
+
+## Previous session transfer / resume checkpoint (2026-12-26)
 
 The owner is pausing this development session and moving to another authorized account. Resume from GitHub, not from the old chat's memory.
 

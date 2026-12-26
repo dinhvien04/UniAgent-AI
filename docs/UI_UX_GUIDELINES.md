@@ -1,5 +1,7 @@
 # UniAgent AI — Orbital Workspace
-Version 1.0 · 2026-12-26 · Applies to all eight workspace views.
+Version 1.1 · 2026-12-26 · Applies to all eight workspace views.
+
+For design and implementation, also load the [project design specification](../DESIGN.md) and [UniAgent UI skill](../skills/uniagent-ui/SKILL.md). See the [reference library](../skills/README.md) for curated TypeUI fundamentals and styles; use techniques only, retain current tokens and visual identity.
 
 ## Design intent
 
