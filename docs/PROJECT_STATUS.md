@@ -21,7 +21,7 @@ At base commit `3dbf6458aaf1e658b73fc0084b861b28797a6d1f`, the application was v
 
 ## Pending preview — UI-004
 
-Folio is a full visual redesign on `work/UI-004-folio-redesign`, pending owner approval. Orbital remains current production. See HANDOFF for preview verification.
+Folio is a full visual redesign on `work/UI-004-folio-redesign`, browser-tested and pending owner visual approval. Orbital remains current production. See HANDOFF for preview verification.
 
 ## Release verification
 
