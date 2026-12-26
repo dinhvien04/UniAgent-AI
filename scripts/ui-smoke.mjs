@@ -59,6 +59,8 @@ try{
         }
         if(viewport.width<=760&&v==='dashboard'){const main=await p.locator('.focus-main').boundingBox(),actions=await p.locator('.focus-actions').boundingBox();assert.ok(actions.y>=main.y+main.height,'mobile focus actions must not overlap study count');const note=await p.locator('.sample-notice > span').boundingBox(),cta=await p.locator('.sample-notice .button').boundingBox();assert.ok(note.width>=210&&note.height<=(language==='vi'?70:50)&&cta.y>=note.y+note.height-1,'mobile sample notice must remain readable and stack its action');}
         if(viewport.width<=760&&v==='calendar')assert.ok(await p.locator('.calendar-week').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile agenda must not scroll horizontally');
+        if(v==='dashboard'){assert.equal(await p.locator('.weekly-goal .goal-value strong').textContent(),language==='vi'?'215 phút':'215 min');assert.ok(await p.locator('.week-ahead .goal-value strong').textContent());}
+        if(v==='review'){assert.equal(await p.locator('.practice-stats strong').first().textContent(),'—','no practice history is not 0% accuracy');}
         if(v==='dashboard'){assert.equal(await p.locator('#app .focus-main h2').count(),1);assert.equal(await p.locator('.focus-number').textContent(),'1');assert.equal(await p.locator('.orbital-illustration').count(),0);}
         if(v==='assistant'){
           const chat=await p.locator('.chat-card').boundingBox(),rail=await p.locator('.assistant-shortcuts').boundingBox();
@@ -191,6 +193,52 @@ try{
     await view(p,'settings');const download=p.waitForEvent('download');await click(p,'export');assert.match((await download).suggestedFilename(),/^uniagent-backup-/);
     await click(p,'clear-data');await p.locator('#modal').waitFor();assert.ok(await taskCount()>0);await p.getByRole('button',{name:'Cancel',exact:true}).click();assert.ok(await taskCount()>0);
     await click(p,'clear-data');await p.getByRole('button',{name:'Clear workspace',exact:true}).last().click();await p.locator('#app[data-page=dashboard]').waitFor();assert.equal(await taskCount(),0);assert.equal(await p.locator('.focus-number').textContent(),'0');await screenshot(p,name+'-empty-dashboard');
+    // UI-008: guided, session-only demo must not touch normal workspace or goals.
+    await click(p,'study-goal');await p.locator('#f-goal').fill('360');await submit(p);
+    await p.reload();assert.equal(await p.locator('.weekly-goal progress').getAttribute('max'),'360');
+    await p.locator('#quick-task').click();await p.locator('#f-title').fill('Private normal workspace task');await submit(p);
+    const normalSnapshot=await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1'));
+    const goalSnapshot=await p.evaluate(()=>localStorage.getItem('uniagent-ui-weekly-goal-v1'));
+    await p.locator('a[href="?demo=1#dashboard"]').click();await p.locator('.demo-guide').waitFor();
+    if(drawer){await p.locator('#menu').click();await p.locator('#drawer-language').selectOption('vi');await p.keyboard.press('Escape');assert.equal(await p.locator('html').getAttribute('lang'),'vi');}
+    assert.equal(await p.locator('.focus-number').textContent(),'1');
+    assert.equal(await p.locator('.weekly-goal progress').getAttribute('max'),'300');
+    assert.equal(await p.getByText('Private normal workspace task',{exact:true}).count(),0);
+    await screenshot(p,name+'-demo-dashboard');
+    await p.locator('.demo-steps [data-action=go-calendar]').click();
+    assert.ok(await p.locator('.planner-insight').isVisible());const demoBefore=Number(await p.locator('#nav-count').textContent());
+    await click(p,'plan-task');assert.equal(await p.locator('#f-topic').inputValue(),'Review smart contract architecture');
+    await p.locator('#modal-form button[type=submit]').click();await p.locator('.plan-preview-note').waitFor();
+    assert.equal(Number(await p.locator('#nav-count').textContent()),demoBefore);
+    await screenshot(p,name+'-demo-plan-preview');await submit(p);
+    assert.ok(Number(await p.locator('#nav-count').textContent())>demoBefore);
+    await p.locator('.demo-steps [data-action=go-review]').click();
+    assert.equal(await p.locator('.practice-stats strong').nth(0).textContent(),'—');
+    await click(p,'quiz-answer');await click(p,'flip');await click(p,'flash-again');
+    assert.notEqual(await p.locator('.practice-stats strong').nth(0).textContent(),'—');
+    assert.equal(await p.locator('.practice-stats strong').nth(1).textContent(),'0 / 1');
+    assert.ok(Number(await p.locator('.practice-stats strong').nth(2).textContent())>=1);
+    await screenshot(p,name+'-demo-review');
+    await p.locator('.demo-steps [data-action=go-assistant]').click();
+    const demoTasks=Number(await p.locator('#nav-count').textContent());
+    await p.locator('[data-action=chat-starter][data-id="2"]').click();
+    await p.locator('.chat-send').click();await p.locator('.chat-message.assistant').nth(1).waitFor();
+    assert.ok(await p.locator('.source-list .source-item').count()>0,'demo knowledge reply must include real sources');
+    await p.locator('#prompt').fill(drawer?'Tạo công việc Demo revision ngày mai 30 phút ưu tiên cao':'Create a task called Demo revision tomorrow for 30 minutes priority high');
+    await p.locator('.chat-send').click();await p.locator('.action-card[data-status=pending]').waitFor();
+    assert.equal(Number(await p.locator('#nav-count').textContent()),demoTasks);
+    await p.locator('.action-card [data-action=apply-action]').last().click();
+    assert.ok(await p.locator('.action-card[data-status=applied]').isVisible());
+    assert.equal(Number(await p.locator('#nav-count').textContent()),demoTasks+1);
+    await screenshot(p,name+'-demo-assistant');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1')),normalSnapshot);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-ui-weekly-goal-v1')),goalSnapshot);
+    await p.reload();assert.equal(Number(await p.locator('#nav-count').textContent()),3);
+    await p.locator('a[href="?demo=0#dashboard"]').click();await p.locator('#app[data-page=dashboard]').waitFor();
+    assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1')),normalSnapshot);
+    assert.equal(await p.locator('.weekly-goal progress').getAttribute('max'),'360');
+    assert.equal(await p.locator('html').getAttribute('lang'),'en','demo language does not overwrite normal preference');
+    console.log('PASS '+name+': isolated guided demo, real goal, deadline plan, practice evidence, sources and approval');
     await ctx.close();console.log('PASS '+name+': 8 views × 2 themes × 2 languages, workflows, backup, empty state, reduced motion, navigation');
   }
   if(process.env.UI_PREVIEW_HTML){
