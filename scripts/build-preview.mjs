@@ -7,10 +7,11 @@ const root=fileURLToPath(new URL('../public/',import.meta.url));
 const out=resolve(process.argv[2]||'UniAgent-Folio-preview.html');
 const read=name=>readFile(resolve(root,name),'utf8');
 const data=(type,value)=>'data:'+type+';base64,'+Buffer.from(value).toString('base64');
-const modules=['ui.js','core.js','knowledge-extra.js','knowledge-data.js','knowledge.js','workspace-agent.js','app.js'];
+const modules=['i18n.js','ui.js','core.js','knowledge-extra.js','knowledge-data.js','knowledge.js','workspace-agent.js','app.js'];
 const imports={};
 for (const name of modules){
  let js=await read(name);
+ if(name==='i18n.js')js=js.replace('uniagent-language-v1','uniagent-folio-offline-language-v1');
  if(name==='app.js'){
   if(!js.includes("const key='uniagent-workspace-v1'"))throw Error('Workspace key contract changed');
   js=js.replace("const key='uniagent-workspace-v1'","const key='uniagent-folio-offline-preview-v1'");

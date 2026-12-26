@@ -16,6 +16,7 @@ if(screens)mkdirSync(screens,{recursive:true});
 let browser;
 const pages=['dashboard','assistant','tasks','calendar','courses','library','review','settings'];
 const errors=[];
+const headingsVi={dashboard:'Tổng quan học tập',assistant:'Trợ lý AI',tasks:'Công việc và hạn nộp',calendar:'Lịch học',courses:'Môn học và điểm số',library:'Tài liệu học tập',review:'Luyện tập và ôn tập',settings:'Cài đặt và dữ liệu'};
 const action=(p,a)=>p.locator('[data-action="'+a+'"]').first();
 async function view(p,name){await p.goto(base+'/#'+name);await p.locator('#app[data-page="'+name+'"]').waitFor();await p.locator('#app h1').waitFor()}
 async function click(p,a){await action(p,a).click()}
@@ -30,21 +31,47 @@ try{
     const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
     await view(p,'dashboard');
     await p.locator('.focus-panel').waitFor();
-    for(const theme of ['light','dark']){
-      if(theme==='dark')await p.locator('#theme').click();
+    for(const language of ['en','vi']){
+      await view(p,'settings');
+      await p.locator('#settings-language').selectOption(language);
+      assert.equal(await p.locator('html').getAttribute('lang'),language);
+      for(const theme of ['light','dark']){
+      if((await p.locator('body').evaluate(el=>el.classList.contains('theme-dark')))!==(theme==='dark'))await p.locator('#theme').click();
       for(const v of pages){
         await view(p,v);
         assert.equal(await p.locator('body').evaluate(el=>el.classList.contains('theme-dark')),theme==='dark');
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,name+' '+theme+' '+v+' overflows');
         assert.equal(await p.locator('[data-view="'+v+'"]').getAttribute('aria-current'),'page');
-        if(viewport.width<=760&&v==='dashboard'){const main=await p.locator('.focus-main').boundingBox(),actions=await p.locator('.focus-actions').boundingBox();assert.ok(actions.y>=main.y+main.height,'mobile focus actions must not overlap study count');const note=await p.locator('.sample-notice > span').boundingBox(),cta=await p.locator('.sample-notice .button').boundingBox();assert.ok(note.width>=210&&note.height<=50&&cta.y>=note.y+note.height-1,'mobile sample notice must remain readable and stack its action');}
+        assert.equal(await p.locator('html').getAttribute('lang'),language);
+        if(language==='vi')assert.equal(await p.locator('#app h1').textContent(),headingsVi[v]);
+        if(viewport.width<=760&&v==='dashboard'){const main=await p.locator('.focus-main').boundingBox(),actions=await p.locator('.focus-actions').boundingBox();assert.ok(actions.y>=main.y+main.height,'mobile focus actions must not overlap study count');const note=await p.locator('.sample-notice > span').boundingBox(),cta=await p.locator('.sample-notice .button').boundingBox();assert.ok(note.width>=210&&note.height<=(language==='vi'?70:50)&&cta.y>=note.y+note.height-1,'mobile sample notice must remain readable and stack its action');}
         if(viewport.width<=760&&v==='calendar')assert.ok(await p.locator('.calendar-week').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile agenda must not scroll horizontally');
         if(v==='dashboard'){assert.equal(await p.locator('#app .focus-main h2').count(),1);assert.equal(await p.locator('.focus-number').textContent(),'1');assert.equal(await p.locator('.orbital-illustration').count(),0);}
         if(v==='tasks')assert.equal(await p.locator('.chip[aria-pressed=true]').count(),1);
         if(v==='settings')assert.equal(await p.locator('.theme-option[aria-pressed=true]').count(),1);
-        if(fullWorkflow||v==='dashboard'||v==='calendar')await screenshot(p,name+'-'+theme+'-'+v);
+        if(fullWorkflow||v==='dashboard'||v==='calendar')await screenshot(p,name+'-'+language+'-'+theme+'-'+v);
+      }
       }
     }
+    // The language preference is independent from workspace data and persists after reload.
+    const snapshot=await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1'));
+    await p.reload();assert.equal(await p.locator('html').getAttribute('lang'),'vi');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1')),snapshot);
+    await view(p,'tasks');await click(p,'new-task');
+    assert.equal(await p.locator('#modal-title').textContent(),'Thêm công việc');
+    await p.getByRole('button',{name:'Hủy',exact:true}).click();
+    if(fullWorkflow){
+      await view(p,'assistant');await p.locator('#prompt').fill('Bản nháp / draft');
+      if(drawer){await p.locator('#menu').click();await p.locator('#drawer-language').selectOption('en');await p.keyboard.press('Escape')}
+      else await p.locator('#language').selectOption('en');
+      assert.equal(await p.locator('#prompt').inputValue(),'Bản nháp / draft');
+      assert.equal(await p.locator('html').getAttribute('lang'),'en');
+      await view(p,'settings');await p.locator('#settings-language').selectOption('vi');
+      await view(p,'tasks');await click(p,'new-task');await p.locator('#f-title').fill('Tasks');await submit(p);
+      await p.locator('.task-row').filter({hasText:'Tasks'}).waitFor();
+      assert.equal(await p.locator('.task-row .task-main strong').filter({hasText:/^Tasks$/}).count(),1);
+    }
+    await view(p,'settings');await p.locator('#settings-language').selectOption('en');
     await p.locator('#theme').click();
     if(!drawer){await p.locator('[data-view=dashboard]').click();await p.locator('#app[data-page=dashboard]').waitFor();assert.ok(await p.locator('#nav').evaluate(el=>getComputedStyle(el).display==='flex'),'desktop horizontal navigation');}
     if(drawer){
@@ -58,7 +85,7 @@ try{
       await p.locator('#menu').click();await p.locator('#nav-scrim').click({position:{x:viewport.width-5,y:Math.min(400,viewport.height-5)}});
       assert.equal(await p.locator('#menu').getAttribute('aria-expanded'),'false');
     }
-    if(!fullWorkflow){await ctx.close();console.log('PASS '+name+': 8 views × 2 themes, responsive navigation');continue;}
+    if(!fullWorkflow){await ctx.close();console.log('PASS '+name+': 8 views × 2 themes × 2 languages, responsive navigation');continue;}
     await view(p,'tasks');await click(p,'new-task');await p.locator('#f-title').fill('UI smoke task');await submit(p);
     const row=p.locator('.task-row').filter({hasText:'UI smoke task'});await row.waitFor();await row.locator('[data-action="toggle-task"]').click();assert.equal(await row.locator('[data-action="toggle-task"]').getAttribute('aria-pressed'),'true');
     await p.locator('[data-action="task-filter"][data-id="done"]').click();assert.equal(await p.locator('.chip[aria-pressed=true]').getAttribute('data-id'),'done');await row.waitFor();
@@ -86,7 +113,7 @@ try{
     await view(p,'settings');const download=p.waitForEvent('download');await click(p,'export');assert.match((await download).suggestedFilename(),/^uniagent-backup-/);
     await click(p,'clear-data');await p.locator('#modal').waitFor();assert.ok(await taskCount()>0);await p.getByRole('button',{name:'Cancel',exact:true}).click();assert.ok(await taskCount()>0);
     await click(p,'clear-data');await p.getByRole('button',{name:'Clear workspace',exact:true}).last().click();await p.locator('#app[data-page=dashboard]').waitFor();assert.equal(await taskCount(),0);assert.equal(await p.locator('.focus-number').textContent(),'0');await screenshot(p,name+'-empty-dashboard');
-    await ctx.close();console.log('PASS '+name+': 8 views × 2 themes, workflows, backup, empty state, reduced motion, navigation');
+    await ctx.close();console.log('PASS '+name+': 8 views × 2 themes × 2 languages, workflows, backup, empty state, reduced motion, navigation');
   }
   if(process.env.UI_PREVIEW_HTML){
     const ctx=await browser.newContext({viewport:{width:1440,height:1000}});
@@ -102,5 +129,5 @@ try{
     assert.deepEqual(network,[],'offline preview must not make automatic HTTP requests');
     await ctx.close();console.log('PASS offline review HTML: eight routes, theme and local task creation; no HTTP requests');
   }
-  assert.deepEqual(errors,[]);console.log('PASS browser: 80 view/theme combinations; 2 workflow suites; no JS errors');
+  assert.deepEqual(errors,[]);console.log('PASS browser: 160 view/theme/language combinations; 2 workflow suites; no JS errors');
 }finally{await browser?.close();child?.kill()}

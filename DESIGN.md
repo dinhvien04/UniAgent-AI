@@ -28,7 +28,7 @@ Source of truth: [public/design-system.css](public/design-system.css) and [publi
 Georgia/Times display for headings and major numbers, local system sans for dense information. One H1 per page, 32–48px display, 23–28px section headings, 14–15px prose, 12px secondary labels. 4px spacing grid, 14px panel radius and 8px controls. No remote fonts or runtime dependencies. Existing user course colors remain record-level cues, not brand palette.
 
 ## Anatomy
-- Top navigation stays horizontal at desktop widths; accessible drawer at ≤900px. High-contrast current route underline. At mobile, compact brand, theme, new-task icon; no redundant breadcrumb.
+- Top navigation stays horizontal at desktop widths; accessible drawer at ≤900px. High-contrast current route underline. At mobile, compact brand, theme, new-task icon; no redundant breadcrumb. English/Vietnamese controls live in the desktop header, mobile drawer and Appearance; maintain readable translated labels and never alter stored records.
 - Dashboard: number-led daily focus on forest paper beside a real study activity chart; four ledger metrics, deadlines and course progress. No artificial illustration or clone of the old hero.
 - Tasks: compact filters/status rail and distinct ledger. Planner: ruled weekly sheet and independent generator, vertical calendar at ≤760px. Courses: grade/progress ledger instead of a grid of uniform cards.
 - Assistant: conversation-first blank focus, context/actions rail, real sources and explicit preview/approval; rail stacks after conversation on small screens.

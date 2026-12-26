@@ -12,41 +12,43 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<a class="skip-link" href="#app">Skip to content</a>
+<a class="skip-link" href="#app" data-i18n="Skip to content">Skip to content</a>
 <div class="shell">
   <header class="app-header">
     <div class="topbar">
       <div class="top-left">
         <button class="icon-btn hamburger" id="menu" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>
-        <a class="brand" href="#dashboard" aria-label="UniAgent home"><span class="brand-mark" data-icon="folio"></span><span class="brand-name">uniagent<span class="brand-ai">.ai</span><small>Academic workspace</small></span></a>
+        <a class="brand" href="#dashboard" aria-label="UniAgent home" data-i18n-label="UniAgent home"><span class="brand-mark" data-icon="folio"></span><span class="brand-name">uniagent<span class="brand-ai">.ai</span><small data-i18n="Academic workspace">Academic workspace</small></span></a>
       </div>
       <div class="top-actions">
         <div class="status-indicator"><span class="dot"></span><div><strong id="mode-label">Local workspace</strong><small id="mode-sub">Saved on this device</small></div></div>
         <button class="top-date" id="today"></button>
+        <select class="language-switch" id="language" aria-label="Language" data-i18n-label="Language"><option value="en" lang="en">EN</option><option value="vi" lang="vi">VI</option></select>
         <button class="icon-btn" id="theme" aria-label="Switch to dark mode" aria-pressed="false" data-icon="moon"></button>
-        <button class="button primary small" id="quick-task"><span class="button-icon" data-icon="plus"></span><span class="quick-task-label">New task</span></button>
+        <button class="button primary small" id="quick-task"><span class="button-icon" data-icon="plus"></span><span class="quick-task-label" data-i18n="New task">New task</span></button>
       </div>
     </div>
     <aside class="sidebar" id="sidebar">
       <div class="drawer-title"><span class="brand-mark" data-icon="folio"></span><strong>uniagent.ai</strong></div>
-      <nav id="nav" aria-label="Workspace">
-        <button data-view="dashboard" class="active" aria-label="Overview"><span class="nav-icon" data-icon="overview"></span><span>Overview</span></button>
-        <button data-view="assistant" aria-label="AI Assistant"><span class="nav-icon" data-icon="spark"></span><span>Assistant</span></button>
-        <button data-view="tasks" aria-label="Tasks"><span class="nav-icon" data-icon="tasks"></span><span>Tasks</span><span class="nav-count" id="nav-count"></span></button>
-        <button data-view="calendar" aria-label="Study planner"><span class="nav-icon" data-icon="calendar"></span><span>Planner</span></button>
-        <button data-view="courses" aria-label="Courses &amp; grades"><span class="nav-icon" data-icon="courses"></span><span>Courses</span></button>
-        <button data-view="library" aria-label="Study materials"><span class="nav-icon" data-icon="library"></span><span>Library</span></button>
-        <button data-view="review" aria-label="Practice &amp; review"><span class="nav-icon" data-icon="review"></span><span>Practice</span></button>
-        <button data-view="settings" aria-label="Settings &amp; data"><span class="nav-icon" data-icon="settings"></span><span>Settings</span></button>
+      <nav id="nav" aria-label="Workspace" data-i18n-label="Workspace">
+        <button data-view="dashboard" class="active" aria-label="Overview" data-i18n-label="Overview"><span class="nav-icon" data-icon="overview"></span><span data-i18n="Overview">Overview</span></button>
+        <button data-view="assistant" aria-label="AI Assistant" data-i18n-label="AI Assistant"><span class="nav-icon" data-icon="spark"></span><span data-i18n="Assistant">Assistant</span></button>
+        <button data-view="tasks" aria-label="Tasks" data-i18n-label="Tasks"><span class="nav-icon" data-icon="tasks"></span><span data-i18n="Tasks">Tasks</span><span class="nav-count" id="nav-count"></span></button>
+        <button data-view="calendar" aria-label="Study planner" data-i18n-label="Study planner"><span class="nav-icon" data-icon="calendar"></span><span data-i18n="Planner">Planner</span></button>
+        <button data-view="courses" aria-label="Courses &amp; grades" data-i18n-label="Courses &amp; grades"><span class="nav-icon" data-icon="courses"></span><span data-i18n="Courses">Courses</span></button>
+        <button data-view="library" aria-label="Study materials" data-i18n-label="Study materials"><span class="nav-icon" data-icon="library"></span><span data-i18n="Library">Library</span></button>
+        <button data-view="review" aria-label="Practice &amp; review" data-i18n-label="Practice &amp; review"><span class="nav-icon" data-icon="review"></span><span data-i18n="Practice">Practice</span></button>
+        <button data-view="settings" aria-label="Settings &amp; data" data-i18n-label="Settings &amp; data"><span class="nav-icon" data-icon="settings"></span><span data-i18n="Settings">Settings</span></button>
       </nav>
-      <div class="drawer-footer">Your academic workspace<br><small>Local data stays on this device.</small></div>
+      <div class="drawer-language"><label for="drawer-language" data-i18n="Language">Language</label><select id="drawer-language" class="language-switch" aria-label="Language" data-i18n-label="Language"><option value="en" lang="en">English</option><option value="vi" lang="vi">Tiếng Việt</option></select></div>
+      <div class="drawer-footer"><span data-i18n="Your academic workspace">Your academic workspace</span><br><small data-i18n="Local data stays on this device.">Local data stays on this device.</small></div>
     </aside>
-    <button class="nav-scrim" id="nav-scrim" aria-label="Close menu" tabindex="-1" hidden></button>
+    <button class="nav-scrim" id="nav-scrim" aria-label="Close menu" data-i18n-label="Close menu" tabindex="-1" hidden></button>
   </header>
   <main class="main">
     <div class="mobile-location" aria-hidden="true"><span id="crumb">Overview</span></div>
     <div id="app" tabindex="-1"></div>
-    <footer class="footer"><span>UniAgent AI · Built for Cosmo Hacks 2026</span><a href="https://github.com/dinhvien04/UniAgent-AI" target="_blank" rel="noopener noreferrer">Source code ↗</a></footer>
+    <footer class="footer"><span data-i18n="UniAgent AI · Built for Cosmo Hacks 2026">UniAgent AI · Built for Cosmo Hacks 2026</span><a href="https://github.com/dinhvien04/UniAgent-AI" target="_blank" rel="noopener noreferrer" data-i18n="Source code ↗">Source code ↗</a></footer>
   </main>
 </div>
 <dialog id="modal" aria-labelledby="modal-title"><div id="modal-content"></div></dialog>

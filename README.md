@@ -138,7 +138,7 @@ The [Handoff CI workflow](https://github.com/dinhvien04/UniAgent-AI/actions/work
 
 ## Folio — UI/UX
 
-Eight reimagined views, editorial paper/forest light/dark palettes, horizontal navigation and responsive drawer, CSS 3D flashcards and reduced-motion support. UI-004 is the owner-approved production interface. See [UI/UX standards](docs/UI_UX_GUIDELINES.md) and the [browser smoke workflow](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/ui.yml). The optional `npm run test:ui` requires a local Playwright installation; no production dependency or AI credential is required.
+Eight reimagined views, editorial paper/forest light/dark palettes, horizontal navigation and responsive drawer, CSS 3D flashcards and reduced-motion support. Select English or Tiếng Việt in the header, mobile menu or Settings → Appearance; the device remembers your choice and stored study material is not translated. UI-004 is the owner-approved production interface. See [UI/UX standards](docs/UI_UX_GUIDELINES.md) and the [browser smoke workflow](https://github.com/dinhvien04/UniAgent-AI/actions/workflows/ui.yml). The optional `npm run test:ui` requires a local Playwright installation; no production dependency or AI credential is required.
 
 ### Shared UI/UX design skills
 

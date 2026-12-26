@@ -1,6 +1,16 @@
 # Contributor handoff — UniAgent AI
 
-## Current checkpoint — UI-004 (Folio production release)
+## Current checkpoint — UI-005 (English and Vietnamese)
+
+**Date:** 2026-12-26 · **Status:** IMPLEMENTED — pending browser CI and release verification. **Branch:** `work/UI-005-bilingual-interface`. **Base main:** `e0b6ed0306754f566c24f2a831620f036d6827ee`. Baseline Handoff CI 51896844237 and UI browser smoke 51896844243 passed.
+
+- Owner requested English/Vietnamese support. Added dependency-free display translation catalog, locale-aware dates, localized navigation, pages, controls, dialogs, built-in notices and accessibility labels. Language selection is accessible in desktop header, mobile navigation and Appearance, persists via independent localStorage key, retains the current route and input draft. Existing user/source text, sample records, generated practice, model responses and proposal details remain in their original languages; supported assistant intent routing remains unchanged. No schema, corpus, API, provider, approval or runtime dependency changes.
+- Local 153 tests, build and handoff pass; offline artifact builds. Local Chromium executable unavailable; browser CI is required. Extended browser suite to 160 view/theme/width/language combinations plus locale persistence, unchanged data, draft retention and localized dialog checks, original workflows and offline checks. Verify exact branch CI before release and main/Vercel after.
+- Next: inspect exact branch browser results, fix any layout issues, release only authorized passing changes. No new live inference or full cross-browser/accessibility claim.
+
+---
+
+## Historical checkpoint — UI-004 (Folio production release)
 
 **Date:** 2026-12-26 · **Status:** DONE — owner approved the preview, verified production release. **Branch:** `main`. **Released code/checkpoint:** `64904cb85d1009f2e48c0d8b6c5233278803a0ae`. **Previous work branch:** `work/UI-004-folio-redesign`. **Original base:** `4737cf10792d5cf1ae98fb6aed072f38c34f2e61`.
 

@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node server.mjs",
     "test": "node --test tests/*.test.mjs",
-    "build": "node --check public/knowledge-extra.js && node --check public/knowledge-data.js && node --check public/knowledge.js && node --check public/ui.js && node --check public/app.js && node --check public/core.js && node --check public/workspace-agent.js && node --check lib/agent.js && node --check lib/precise.js && node --check lib/practice-bank.js && node --check lib/semantic.js && node -e \"import('./lib/semantic.js')\" && node --check api/agent.js",
+    "build": "node --check public/knowledge-extra.js && node --check public/knowledge-data.js && node --check public/knowledge.js && node --check public/i18n.js && node --check public/ui.js && node --check public/app.js && node --check public/core.js && node --check public/workspace-agent.js && node --check lib/agent.js && node --check lib/precise.js && node --check lib/practice-bank.js && node --check lib/semantic.js && node -e \"import('./lib/semantic.js')\" && node --check api/agent.js",
     "index:rebuild": "node scripts/rebuild-index.mjs",
     "handoff": "node scripts/handoff.mjs",
     "test:ui": "node scripts/ui-smoke.mjs"
