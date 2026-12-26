@@ -29,7 +29,7 @@ try{
     const ctx=await browser.newContext({viewport});
     const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
     await view(p,'dashboard');
-    await p.waitForFunction(()=>{const i=document.querySelector('.orbital-illustration');return i?.complete&&i.naturalWidth>0});
+    await p.locator('.focus-panel').waitFor();
     for(const theme of ['light','dark']){
       if(theme==='dark')await p.locator('#theme').click();
       for(const v of pages){
@@ -37,15 +37,16 @@ try{
         assert.equal(await p.locator('body').evaluate(el=>el.classList.contains('theme-dark')),theme==='dark');
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,name+' '+theme+' '+v+' overflows');
         assert.equal(await p.locator('[data-view="'+v+'"]').getAttribute('aria-current'),'page');
-        if(viewport.width<=760&&v==='dashboard'){const content=await p.locator('.hero-content').boundingBox(),art=await p.locator('.hero-art').boundingBox();assert.ok(art.height>=150 && art.y>=content.y+content.height,'mobile hero artwork must not overlap CTA');const note=await p.locator('.sample-notice > span').boundingBox(),cta=await p.locator('.sample-notice .button').boundingBox();assert.ok(note.width>=210&&note.height<=50&&cta.y>=note.y+note.height-1,'mobile sample notice must remain readable and stack its action');}
+        if(viewport.width<=760&&v==='dashboard'){const main=await p.locator('.focus-main').boundingBox(),actions=await p.locator('.focus-actions').boundingBox();assert.ok(actions.y>=main.y+main.height,'mobile focus actions must not overlap study count');const note=await p.locator('.sample-notice > span').boundingBox(),cta=await p.locator('.sample-notice .button').boundingBox();assert.ok(note.width>=210&&note.height<=50&&cta.y>=note.y+note.height-1,'mobile sample notice must remain readable and stack its action');}
         if(viewport.width<=760&&v==='calendar')assert.ok(await p.locator('.calendar-week').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile agenda must not scroll horizontally');
-        if(v==='dashboard')assert.equal(await p.locator('#app .hero h2').count(),1);
+        if(v==='dashboard'){assert.equal(await p.locator('#app .focus-main h2').count(),1);assert.equal(await p.locator('.focus-number').textContent(),'1');assert.equal(await p.locator('.orbital-illustration').count(),0);}
         if(v==='tasks')assert.equal(await p.locator('.chip[aria-pressed=true]').count(),1);
         if(v==='settings')assert.equal(await p.locator('.theme-option[aria-pressed=true]').count(),1);
         if(fullWorkflow||v==='dashboard'||v==='calendar')await screenshot(p,name+'-'+theme+'-'+v);
       }
     }
     await p.locator('#theme').click();
+    if(!drawer){await p.locator('[data-view=dashboard]').click();await p.locator('#app[data-page=dashboard]').waitFor();assert.ok(await p.locator('#nav').evaluate(el=>getComputedStyle(el).display==='flex'),'desktop horizontal navigation');}
     if(drawer){
       await p.locator('#menu').click();
       assert.equal(await p.locator('#menu').getAttribute('aria-expanded'),'true');
@@ -81,7 +82,11 @@ try{
     if(drawer)await p.locator('#menu').click();await p.locator('[data-view="assistant"]').click();const prior=await taskCount();await p.locator('#prompt').fill('Create a task for revision');await p.locator('#chat-form button[type=submit]').click();await p.locator('.action-card').last().waitFor();assert.equal(await taskCount(),prior);await p.locator('.action-card [data-action="apply-action"]').last().click();await p.getByRole('button',{name:'✓ Applied',exact:true}).waitFor();assert.equal(await taskCount(),prior+1);
     await p.emulateMedia({reducedMotion:'reduce'});await view(p,'review');assert.equal(await p.locator('.flashcard-inner').evaluate(el=>getComputedStyle(el).animationName),'none');
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-    await ctx.close();console.log('PASS '+name+': 8 views × 2 themes, workflows, reduced motion, navigation');
+    // Exercise backup export and safe reset confirmation using only the isolated sample workspace.
+    await view(p,'settings');const download=p.waitForEvent('download');await click(p,'export');assert.match((await download).suggestedFilename(),/^uniagent-backup-/);
+    await click(p,'clear-data');await p.locator('#modal').waitFor();assert.ok(await taskCount()>0);await p.getByRole('button',{name:'Cancel',exact:true}).click();assert.ok(await taskCount()>0);
+    await click(p,'clear-data');await p.getByRole('button',{name:'Clear workspace',exact:true}).last().click();await p.locator('#app[data-page=dashboard]').waitFor();assert.equal(await taskCount(),0);assert.equal(await p.locator('.focus-number').textContent(),'0');await screenshot(p,name+'-empty-dashboard');
+    await ctx.close();console.log('PASS '+name+': 8 views × 2 themes, workflows, backup, empty state, reduced motion, navigation');
   }
   assert.deepEqual(errors,[]);console.log('PASS browser: 80 view/theme combinations; 2 workflow suites; no JS errors');
 }finally{await browser?.close();child?.kill()}

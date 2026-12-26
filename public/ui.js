@@ -1,6 +1,7 @@
 // Original, dependency-free interface glyphs. All icon names and path data
 // are static; untrusted workspace/model content never enters SVG markup.
 const paths = Object.freeze({
+  folio:'<path d="M4 4h6v11a3 3 0 0 0 3 3h7v2H12a8 8 0 0 1-8-8z" fill="currentColor" stroke="none"/><path d="M13 4h7v10h-3a4 4 0 0 1-4-4z" fill="currentColor" stroke="none"/>',
   overview:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="11" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="18" width="7" height="3" rx="1.5"/>',
   spark:'<path d="M12 2.5 14.7 9.3 21.5 12 14.7 14.7 12 21.5 9.3 14.7 2.5 12 9.3 9.3Z"/><path d="M19 2v4M17 4h4"/>',
   tasks:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 12 2 2 4-4M15 8h3M15 16h3"/>',

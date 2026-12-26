@@ -20,7 +20,7 @@ The source snapshots remain unmodified, except their local placement/filename. T
 | Dashboard/metrics | [Bento](references/typeui-styles/bento.md), [Spacious](references/typeui-styles/spacious.md) | Content-driven grid, visual hierarchy, breathing room |
 | Tasks/courses/materials | [Clean](references/typeui-styles/clean.md), [Professional](references/typeui-styles/professional.md), [Enterprise](references/typeui-styles/enterprise.md) | Dense but legible data, aligned controls, reliable states |
 | AI assistant | [Agentic](references/typeui-styles/agentic.md), [Minimal](references/typeui-styles/minimal.md) | Conversation priority and focus; preserve explicit approvals |
-| Hero and practice | [Cosmic](references/typeui-styles/cosmic.md), [Perspective](references/typeui-styles/perspective.md) | Restrained depth and purposeful visual accents only |
+| Practice | [Perspective](references/typeui-styles/perspective.md) | Purposeful flashcard depth only |
 
 All other catalog entries are discoverable in the pinned [upstream registry](https://github.com/bergside/awesome-design-skills/tree/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/skills). Resolve `skillPath` or `designPath` relative to that upstream commit, not this repository. Review a file and its license before adding it locally. Do not import styles associated with specific existing products as exact visual replicas. Avoid style stacking, unnecessary gradients, glass layers, and indiscriminate card grids.
 

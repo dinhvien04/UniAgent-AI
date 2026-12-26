@@ -1,43 +1,39 @@
-# UniAgent AI — Orbital Workspace design system
+# UniAgent AI — Folio design system
 
-Version 1.2 · 2026-12-26 · Project-owned design specification
+Version 2.0 preview · 2026-12-26 · Owner-authorized complete visual reset (UI-004)
 
-## Mission and identity
-Build an approachable, focused academic workspace, not a promotional site or a copy of another product. The student must see what to study next, understand their progress and confidently manage academic records. Use the Orbital identity: calm navy surfaces, restrained violet emphasis, purposeful depth and clear typography.
+## Intent
+An academic editorial workspace: warm paper, forest ink, citron emphasis, readable serif display type and a functional system sans. No orbital motif, violet branding, side rail, promotional hero or ornamental 3D artwork. The student’s actual study priorities and records are the visual story. Original composition, not copied from another product.
 
-## Source of truth
-- Implemented tokens and component rules: [public/design-system.css](public/design-system.css), loaded after [public/styles.css](public/styles.css).
-- Detailed UI standards: [docs/UI_UX_GUIDELINES.md](docs/UI_UX_GUIDELINES.md).
-- Agent procedure: [skills/uniagent-ui/SKILL.md](skills/uniagent-ui/SKILL.md).
-- Optional upstream references: [skills/README.md](skills/README.md). External design systems inform techniques, never override UniAgent's brand or functional contracts.
+## Foundations
+Source of truth: [public/design-system.css](public/design-system.css) and [public/styles.css](public/styles.css). Refer to [UI/UX guidelines](docs/UI_UX_GUIDELINES.md) and [the project skill](skills/uniagent-ui/SKILL.md). Folio is a preview only until the owner approves replacement of production.
 
-## Foundations (current CSS)
 | Semantic token | Light | Dark |
-|---|---|---|
-| `--bg` | #f3f6fb | #0c1426 |
-| `--surface` | #ffffff | #141f35 |
-| `--surface-2` | #f5f7fc | #1b2942 |
-| `--ink` | #17243c | #eef2ff |
-| `--muted` | #62708a | #a8b6ce |
-| `--line` | #dce4f0 | #2b3c58 |
-| `--primary` | #5445c8 | #b3a8ff |
-| `--primary-2` | #3e319e | #c9c1ff |
-| `--soft` | #efedff | #292a50 |
-| `--success` | #087b57 | #6cddba |
-| `--warning` | #9b600a | #f5c779 |
-| `--sidebar` | #101a31 | #101a31 |
+| --- | --- | --- |
+| `--bg` | #f5f3ed | #171d18 |
+| `--surface` | #fdfcf8 | #202923 |
+| `--surface-2` | #eeece4 | #29352b |
+| `--ink` | #252c26 | #f0f0e7 |
+| `--muted` | #62695e | #b6c1b2 |
+| `--line` | #d8d9ce | #3b4940 |
+| `--primary` | #315c43 | #c7e78d |
+| `--primary-2` | #244632 | #def0b1 |
+| `--soft` | #e4ecdc | #334b37 |
+| `--success` | #27653d | #a8d398 |
+| `--warning` | #80551b | #e7be79 |
+| `--sidebar` | #fdfcf8 | #202923 |
+| `--feature` | #223e31 | #283f30 |
+| `--accent` | #d9ed98 | #d9ed98 |
 
-Inter if available locally, Segoe UI/system sans-serif fallback; no remote font dependency. Base text 14px/1.55, H1 27–38px, H2 20px, H3 16px. Use the existing 4px spacing logic, 16–20px card radii, 10–12px button radii, subtle elevation. Prefer semantic token use over fixed colors; adjust the shared token if a verified accessibility issue requires it.
+Georgia/Times display for headings and major numbers, local system sans for dense information. One H1 per page, 32–48px display, 23–28px section headings, 14–15px prose, 12px secondary labels. 4px spacing grid, 14px panel radius and 8px controls. No remote fonts or runtime dependencies. Existing user course colors remain record-level cues, not brand palette.
 
-## Components and interactions
-- Navigation: stable desktop sidebar and drawer at 900px or below, visible selected state, accessible labels and keyboard focus.
-- Dashboard: compact Orbital Focus panel driven by real pending/due task counts, one grouped four-metric surface, upcoming deadlines and weekly activity with values; let student work take precedence over illustration.
-- Assistant: clear source references, local versus live inference, explicit preview/approval/revalidation of every mutation; never fake a response or tool success.
-- Tasks/planner/courses/materials: compact list rows, truthful filter counts and selected states, a seven-day calendar that becomes a vertical agenda at 760px or below, editing and empty/loading/error/success states; avoid breaking persistent records.
-- Practice: legible feedback and accessible flashcard faces; preserve history.
-- Settings: transparent local-storage and provider controls, no secrets exposed.
-- Motion: CSS transforms/opacity for meaningful feedback (generally 150–650ms); respect reduced motion, avoid autoplay-heavy effects and visual overlap.
-- Responsive: test 320px, 390px, 768px, 1024px and 1440px in both themes, plus zoom cases for changed surfaces; do not hide crucial actions or let long content overflow.
+## Anatomy
+- Top navigation stays horizontal at desktop widths; accessible drawer at ≤900px. High-contrast current route underline. At mobile, compact brand, theme, new-task icon; no redundant breadcrumb.
+- Dashboard: number-led daily focus on forest paper beside a real study activity chart; four ledger metrics, deadlines and course progress. No artificial illustration or clone of the old hero.
+- Tasks: compact filters/status rail and distinct ledger. Planner: ruled weekly sheet and independent generator, vertical calendar at ≤760px. Courses: grade/progress ledger instead of a grid of uniform cards.
+- Assistant: conversation-first blank focus, context/actions rail, real sources and explicit preview/approval; rail stacks after conversation on small screens.
+- Library: personal materials, import and reference shelf; practice: separate quiz sheet, study card and history. Settings: four grouped functional panels.
+- Motion: short feedback and accessible native-button 3D flashcard turn; reduced-motion fallback. No decorative animation.
 
 ## Quality gates
-Preserve all routes, user data, API security, approval flows and current dependencies. Verify actual light/dark contrast, keyboard controls, screen reader semantics, touch targets, loading/empty/error states, long content, no clipping and motion preference. Run unit tests, build, handoff and relevant browser smoke tests. Review rendered screenshots, not just source. No external design copying or visual redesign without owner authorization.
+Keep all eight routes, data model, action IDs, provider modes, validation, approvals, CSP and dependencies. Check light/dark text contrast, focus, 44px primary touch targets, long content and real states. Verify 320/390/768/1024/1440px, unit/build/handoff and actual browser workflows. Inspect real screenshots. No release to main without explicit owner approval.

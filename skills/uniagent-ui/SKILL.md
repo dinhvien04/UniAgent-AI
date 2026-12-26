@@ -1,6 +1,6 @@
 ---
 name: uniagent-ui
-description: Design, implement, redesign, or review UI/UX in the UniAgent AI academic workspace using its Orbital design system, responsive components, purposeful motion, accessibility, and evidence-based browser verification. Use for frontend, dashboard, assistant, forms, study tools, visual polish, and design handoff.
+description: Design, implement, redesign, or review UI/UX in the UniAgent AI academic workspace using its project-owned design system, responsive components, purposeful motion, accessibility, and evidence-based browser verification. Use for frontend, dashboard, assistant, forms, study tools, visual polish, and design handoff.
 ---
 
 # UniAgent UI — design and implementation workflow

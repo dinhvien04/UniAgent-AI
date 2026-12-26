@@ -2,6 +2,10 @@
 
 Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
 
+## 2026-12-26 — UI-004, Folio (preview only)
+
+- Complete visual reset from Orbital to original paper/forest/citron academic workspace; new horizontal navigation, typography, visual language and all eight page compositions. Retained all workspace actions, persistence, AI and backend security; no runtime dependencies. Preview requires owner approval before main/production.
+
 ## 2026-12-26 — UI-003, Orbital Focus
 
 - Refined all eight views using the existing Orbital identity and relevant TypeUI fundamentals/styles: data-led dashboard, grouped metrics, concise operational lists, mobile agenda, conversation-first assistant, improved library/practice/settings and shared accessible controls. Retained local artwork, CSS depth and reduced motion; no runtime dependencies, data schema, RAG or server changes. Extended browser coverage to five screen sizes and two themes, including approval, persistence, and mock-provider proposals. Split browser setup and prefer the CI runner’s working Chrome executable, with the pinned Playwright Chromium fallback. Visual inspection identified and corrected excessive mobile sample-notice wrapping; added a readability regression check.

@@ -1,5 +1,18 @@
 # Contributor handoff — UniAgent AI
 
+## Current checkpoint — UI-004 (Folio preview)
+
+**Date:** 2026-12-26 · **Status:** IMPLEMENTED — awaiting browser and owner visual acceptance. **Branch:** `work/UI-004-folio-redesign`. **Base/main:** `4737cf10792d5cf1ae98fb6aed072f38c34f2e61`.
+
+- Owner explicitly rejected Orbital refinements and authorized a complete visual reset, with preview before any production release. Main must remain unchanged until explicit approval. Baseline [Handoff CI](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51891357907) and [browser CI](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51891357971) passed.
+- Folio uses a new academic editorial visual language: paper, forest, citron, serif headings, original local book mark and horizontal desktop navigation. Entire legacy stylesheets replaced; removed orbital raster asset and old favicon. New dashboard with number-led focus, task filter rail/ledger, ruled planner, course register, assistant rail, reading shelf, distinct study sheets and four settings panels. Existing state, escaped rendering, eight routes, API/core/RAG/provider/approval handlers, configuration, and production CSP retained. No runtime dependencies.
+- Applied TypeUI fundamentals, Clean, Minimal, Professional, Spacious, Agentic, Bento composition techniques with independently selected brand tokens. New DESIGN.md and UI guidelines describe the branch-specific spec. The previous production is still Orbital.
+- Verification: local test/build/handoff and real browser workflow required. Local browser binary previously unavailable; use isolated Chrome CI and inspect screenshots, including task, plan approval, mock AI proposal, backup and safe reset. Vercel preview may require project-owner sign-in. Owner reviews preview; no merge to main, no production deployment.
+
+---
+
+## Historical UI-003 release checkpoint
+
 **Last checkpoint:** 2026-12-26  
 **Task:** UI-003 — Orbital Focus (owner-authorized all-view refinement)  
 **Status:** DONE — browser, visual and production acceptance verified.

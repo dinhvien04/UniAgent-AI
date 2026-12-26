@@ -19,6 +19,10 @@ At base commit `3dbf6458aaf1e658b73fc0084b861b28797a6d1f`, the application was v
 - `docs/HANDOFF.md` is the latest contributor checkpoint, `docs/TASKS.md` tracks work priority, and `docs/ARCHITECTURE.md` documents the system.
 - The automated report exposes only public project metadata and test/build summaries, not secrets, prompt text, logs, or student data.
 
+## Pending preview — UI-004
+
+Folio is a full visual redesign on `work/UI-004-folio-redesign`, pending owner approval. Orbital remains current production. See HANDOFF for preview verification.
+
 ## Release verification
 
 Always check actual GitHub `main` HEAD, the corresponding CI run, and current Vercel production SHA. A green test run is not proof that Vercel has deployed it; a READY deployment is not proof of live inference quality.

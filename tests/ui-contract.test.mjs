@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,statSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {icon,metricIcons} from '../public/ui.js';
 const contents=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
 test('all eight workspace routes and skip navigation remain available',()=>{
@@ -17,13 +17,12 @@ test('3D interaction remains accessible and reduced-motion aware',()=>{
  for(const contract of ['perspective:','transform-style:preserve-3d','rotateY(180deg)','translateZ(','backface-visibility:hidden','prefers-reduced-motion:reduce','animation:none!important'])assert.ok(css.includes(contract),contract);
  assert.match(app,/aria-pressed/);assert.match(app,/aria-hidden/);assert.match(app,/role="log"/);assert.match(app,/sidebar\.inert/);
 });
-test('original webp asset is local and meets size budget',()=>{
- const path=new URL('../public/assets/orbital-core.webp',import.meta.url);
- const bytes=readFileSync(path);
- assert.equal(bytes.subarray(0,4).toString(),'RIFF');assert.equal(bytes.subarray(8,12).toString(),'WEBP');
- assert.ok(statSync(path).size<100*1024);
- assert.match(contents('public/app.js'),/\/assets\/orbital-core\.webp/);
- assert.match(contents('server.mjs'),/'\.webp':'image\/webp'/);
+test('Folio removes the old artwork and has a local brand mark',()=>{
+ assert.ok(!existsSync(new URL('../public/assets/orbital-core.webp',import.meta.url)));
+ assert.doesNotMatch(contents('public/app.js'),/orbital-illustration|orbital-core|hero-art/);
+ assert.match(contents('public/favicon.svg'),/#223e31/);
+ assert.match(icon('folio'),/^<svg[^>]*aria-hidden="true"[^>]*>/);
+ assert.match(contents('public/index.html'),/data-icon="folio"/);
 });
 test('redesign adds no production dependency or remote rendering requirement',()=>{
  const pkg=JSON.parse(contents('package.json'));
@@ -32,7 +31,7 @@ test('redesign adds no production dependency or remote rendering requirement',()
  assert.match(contents('vercel.json'),/script-src 'self'/);
 });
 
-test('Orbital Focus uses actual workspace facts, selected controls and a mobile agenda',()=>{
+test('Folio uses actual workspace facts, selected controls and a mobile agenda',()=>{
  const app=contents('public/app.js'),css=contents('public/design-system.css');
  assert.match(app,/due\.length\+' '\+\(due\.length===1/);
  assert.match(app,/role="group" aria-label="Filter tasks"/);
@@ -47,4 +46,15 @@ test('new static action icons and dialog labels are accessible',()=>{
  assert.match(contents('public/index.html'),/aria-labelledby="modal-title"/);
  assert.match(contents('public/app.js'),/id="modal-title"/);
  assert.match(contents('public/app.js'),/aria-label="Import backup"/);
+});
+
+test('Folio defines eight distinct functional layouts without the previous theme',()=>{
+ const app=contents('public/app.js'),css=contents('public/design-system.css'),html=contents('public/index.html');
+ for(const layout of ['focus-panel','task-layout','planner-layout','course-ledger','library-layout','practice-layout','assistant-grid','settings-layout']){
+  assert.ok(app.includes(layout),layout);assert.ok(css.includes('.'+layout),layout);
+ }
+ assert.match(html,/<header class="app-header">/);
+ assert.match(css,/#nav\{display:flex/);
+ assert.doesNotMatch(css,/\.orbital-ring|\.hero-art|\.hero-depth|#5445c8|#0c1426/i);
+ assert.match(app,/uniagent-workspace-v1/);
 });
