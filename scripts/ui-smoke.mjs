@@ -36,6 +36,7 @@ try{
         assert.equal(await p.locator('body').evaluate(el=>el.classList.contains('theme-dark')),theme==='dark');
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,name+' '+theme+' '+v+' overflows');
         assert.equal(await p.locator('[data-view="'+v+'"]').getAttribute('aria-current'),'page');
+        if(name==='mobile'&&v==='dashboard'){const content=await p.locator('.hero-content').boundingBox(),art=await p.locator('.hero-art').boundingBox();assert.ok(art.height>=150 && art.y>=content.y+content.height,'mobile hero artwork must not overlap CTA');}
         if(v==='dashboard'||v==='assistant')await screenshot(p,name+'-'+theme+'-'+v);
       }
     }

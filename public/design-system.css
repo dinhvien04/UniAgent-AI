@@ -369,9 +369,11 @@ dialog::backdrop {background:#101b387b;backdrop-filter:blur(5px);}
   .sidebar nav button {min-height:46px;}
   .topbar {height:66px;padding:0 14px;}
   .top-left,.top-actions {gap:7px;}
+  .top-left {min-width:0;flex:1;}
+  .top-actions {flex:none;}
   .breadcrumb {font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:calc(100vw - 210px);}
   .breadcrumb span {margin:0 4px;}
-  .topbar .button.small {min-height:40px;padding:8px 10px;}
+  .topbar .button.small {min-height:40px;padding:8px 10px;white-space:nowrap;}
   .icon-btn {height:42px;min-width:42px;}
   #app {padding:23px 15px 28px;}
   .footer {padding:0 15px 23px;}
@@ -384,7 +386,8 @@ dialog::backdrop {background:#101b387b;backdrop-filter:blur(5px);}
   .hero p {font-size:13px;}
   .hero-actions {margin-top:17px;gap:8px;}
   .hero-actions .button {flex:1;min-height:43px;}
-  .hero-art {display:grid;align-self:center;width:100%;max-width:320px;height:152px;min-width:0;margin-top:7px;}
+  .hero-art {display:grid;flex:none;align-self:center;width:100%;max-width:320px;height:152px;min-height:152px;min-width:0;margin-top:12px;}
+  #app[data-page="dashboard"] .page-head [data-action="new-task"] {display:none;}
   .hero-depth {transform:rotateY(-10deg) scale(.84);}
   .hero-orb {width:102px;height:102px;transform:rotateY(14deg) rotateX(-9deg) rotateZ(-8deg);}
   .orbital-ring {width:66%;max-width:175px;}
