@@ -1,6 +1,15 @@
 # Contributor handoff — UniAgent AI
 
-## Current checkpoint — UI-005 (English and Vietnamese)
+## Current checkpoint — UI-006 (Vietnamese font correction)
+
+**Date:** 2026-12-26 · **Status:** IMPLEMENTED — browser CI and deployment verification pending. **Branch:** `work/UI-006-vietnamese-font`. **Base:** `06ba08426f2c51a9d3377d88f548189c50a6a748` (Handoff CI 51897910271, UI CI 51897910382 PASS).
+
+- Owner reported separated Vietnamese diacritics in display headings (e.g. “cần”, “sắp”) on Windows Chrome. Replaced platform Georgia/Times display token with an unmodified local Lora Regular v3.008 original TTF, verified full Vietnamese NFC/NFD cmap and GPOS/GSUB coverage, bundled upstream SIL OFL 1.1 license. SHA-256 7ed00e7c9cdf16ab7e2fd2361fe45d4f0b61263cd60aae398b27b7ee08108827. Source: installed curated open-source font asset; upstream Lora Project Authors, https://github.com/cyrealtype/Lora-Cyrillic. 133,888 bytes, no external requests/dependency or CSP change. System sans fallback is intentional if font fetch fails. Loosened Vietnamese heading tracking/line height; formatted study-hours decimal and unit. Local dev server serves font/ttf and offline preview embeds the same bytes.
+- Local 155 tests and build/handoff PASS; browser CI extended with loaded font-face verification and composed/decomposed Vietnamese shaping at five viewports, plus offline embedded font and existing 160 combinations. Local Chromium executable unavailable. Check exact branch CI and real screenshots before release; then verify main + Vercel and public headings. Windows-specific user device cannot be controlled directly; owner should confirm after refresh.
+
+---
+
+## Historical checkpoint — UI-005 (English and Vietnamese)
 
 **Date:** 2026-12-26 · **Status:** DONE — verified production. **Branch:** `main`. **Released feature commit:** `6d3320619ea32aebdebb18acd013cc883406fb48`. **Previous work branch:** `work/UI-005-bilingual-interface`. **Base main:** `e0b6ed0306754f566c24f2a831620f036d6827ee`. Baseline Handoff CI 51896844237 and UI browser smoke 51896844243 passed.
 

@@ -25,7 +25,7 @@ Source of truth: [public/design-system.css](public/design-system.css) and [publi
 | `--feature` | #223e31 | #283f30 |
 | `--accent` | #d9ed98 | #d9ed98 |
 
-Georgia/Times display for headings and major numbers, local system sans for dense information. One H1 per page, 32–48px display, 23–28px section headings, 14–15px prose, 12px secondary labels. 4px spacing grid, 14px panel radius and 8px controls. No remote fonts or runtime dependencies. Existing user course colors remain record-level cues, not brand palette.
+Locally bundled Lora Regular (SIL OFL 1.1, original font binary in public/fonts) for headings and major numbers, local system sans for dense information. The display face covers Vietnamese precomposed characters and decomposed combining marks; fallback uses Vietnamese-capable sans rather than platform Georgia/Times. Vietnamese headings use looser tracking and line height for stacked diacritics. One H1 per page, 32–48px display, 23–28px section headings, 14–15px prose, 12px secondary labels. 4px spacing grid, 14px panel radius and 8px controls. No remote fonts or runtime dependencies. Existing user course colors remain record-level cues, not brand palette.
 
 ## Anatomy
 - Top navigation stays horizontal at desktop widths; accessible drawer at ≤900px. High-contrast current route underline. At mobile, compact brand, theme, new-task icon; no redundant breadcrumb. English/Vietnamese controls live in the desktop header, mobile drawer and Appearance; maintain readable translated labels and never alter stored records.

@@ -1,10 +1,17 @@
 /* FOLIO — original academic workspace. Paper, ink, forest, citron. No Orbital styles. */
+/* Local, OFL-licensed Lora includes precomposed Vietnamese and combining marks.
+   Use a Vietnamese-capable sans fallback rather than an incomplete serif face. */
+@font-face{
+ font-family:"Lora";
+ src:url("/fonts/Lora-Regular.ttf") format("truetype");
+ font-style:normal;font-weight:400;font-display:swap;
+}
 :root {
  --bg:#f5f3ed;--surface:#fdfcf8;--surface-2:#eeece4;--ink:#252c26;--muted:#62695e;--line:#d8d9ce;
  --primary:#315c43;--primary-2:#244632;--soft:#e4ecdc;--success:#27653d;--warning:#80551b;--danger:#aa3c36;
  --sidebar:#fdfcf8;--control:#a2ab9c;--accent:#d9ed98;--feature:#223e31;--feature-text:#fffef5;--feature-muted:#c9d7c8;
  --on-primary:#ffffff;--danger-bg:#f9e9e5;--warning-bg:#f5ecd7;--success-bg:#e2eedc;--shadow:0 3px 12px #28321d08;
- --radius:14px;--serif:Georgia,"Times New Roman",serif;--ease:cubic-bezier(.2,.75,.25,1);
+ --radius:14px;--serif:"Lora",Arial,"Segoe UI",system-ui,sans-serif;--ease:cubic-bezier(.2,.75,.25,1);
  color-scheme:light
 }
 .theme-dark{
@@ -525,3 +532,9 @@ html[lang=vi] .day-name{white-space:normal}
  .drawer-language{display:grid;grid-template-columns:1fr minmax(0,1.3fr);align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:16px}
  html[lang=vi] #nav button{text-align:left}
 }
+
+
+/* Vietnamese needs room for stacked diacritics; avoid tight tracking on words. */
+html[lang=vi] .page-head h1{line-height:1.2;letter-spacing:-.5px}
+html[lang=vi] h2,html[lang=vi] .focus-main h2,html[lang=vi] .chat-intro h2{line-height:1.28;letter-spacing:0}
+html[lang=vi] .activity-total strong small{margin-inline-start:.12em}

@@ -2,6 +2,10 @@
 
 Entries describe repository changes; release and deployment verification is recorded separately. Check Git history and Handoff CI for exact commit and test results.
 
+## 2026-12-26 — UI-006, Vietnamese typography
+
+- Fixed platform-dependent serif fallback for Vietnamese diacritics by bundling original Lora Regular (SIL OFL), using safe local sans fallback, loosening Vietnamese display tracking and line height, and testing actual font loading and composed/decomposed glyph shaping. Existing bilingual UI, data and backend remain unchanged.
+
 ## 2026-12-26 — UI-005, bilingual interface
 
 - English and Vietnamese interface localization across all eight views, navigation, dialogs, notices, date formatting and accessibility labels. Device-local independent preference; source content and existing data remain unchanged. Expanded browser matrix to include both languages.
