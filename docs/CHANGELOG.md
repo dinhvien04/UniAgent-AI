@@ -4,7 +4,7 @@ Entries describe repository changes; release and deployment verification is reco
 
 ## 2026-12-26 — UI-003, Orbital Focus
 
-- Refined all eight views using the existing Orbital identity and relevant TypeUI fundamentals/styles: data-led dashboard, grouped metrics, concise operational lists, mobile agenda, conversation-first assistant, improved library/practice/settings and shared accessible controls. Retained local artwork, CSS depth and reduced motion; no runtime dependencies, data schema, RAG or server changes. Extended browser coverage to five screen sizes and two themes, including approval, persistence, and mock-provider proposals. Split browser setup and prefer the CI runner’s working Chrome executable, with the pinned Playwright Chromium fallback.
+- Refined all eight views using the existing Orbital identity and relevant TypeUI fundamentals/styles: data-led dashboard, grouped metrics, concise operational lists, mobile agenda, conversation-first assistant, improved library/practice/settings and shared accessible controls. Retained local artwork, CSS depth and reduced motion; no runtime dependencies, data schema, RAG or server changes. Extended browser coverage to five screen sizes and two themes, including approval, persistence, and mock-provider proposals. Split browser setup and prefer the CI runner’s working Chrome executable, with the pinned Playwright Chromium fallback. Visual inspection identified and corrected excessive mobile sample-notice wrapping; added a readability regression check.
 
 ## 2026-12-26 — UI-002, portable UI/UX skills
 
