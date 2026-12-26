@@ -1,5 +1,10 @@
 # Contributor handoff — UniAgent AI
 
+
+## Latest production smoke — 2026-12-26
+
+Base `3b73d531` production READY; eight deployed demo views, adaptive planner/review and local approval smoke passed. Current scoped P0 probability prompting correction tested with 297 regression tests/build and all nine application-handler scenarios on real Cloudflare via connector (10 new calls after the fix). A factual Bayes example error was observed and corrected in the re-test. See [WORKLOG-P0.md](WORKLOG-P0.md) for exact scope, prior raw-contract replay distinction and limitations. Actual Vercel Managed smoke still requires the existing access code; do not reset or expose it. Fetch current main and exact CI/Vercel status instead of assuming this historical checkpoint is the latest release. No RAG candidate activation; preserve direct-main protocol.
+
 ## Current checkpoint — released integration and direct-main workflow
 
 **Date:** 2026-12-26. Verified release `12d994f8c01d3b3ebd8e68054de00f2f8a9702bc` on main; PR #7 merged all of #5 and #6, all three PRs are closed/merged and no open PRs at verification. Exact tree matches the tested integration commit `5db5c2e`. [Handoff CI PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51954432485), [UI browser CI PASS](https://github.com/dinhvien04/UniAgent-AI/actions/runs/51954432466), [Vercel production READY](https://vercel.com/dinhvien04s-projects/uniagent-ai/2qoqf2Rx9LAvmCnyKrbsCyFPD4cv). 235 local tests PASS; targeted real Cloudflare connector tests verified multi-action and read-only topic switching. This release is not proof of full Managed smoke or independent RAG acceptance.
