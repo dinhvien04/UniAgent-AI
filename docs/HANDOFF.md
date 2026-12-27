@@ -1,5 +1,9 @@
 # Contributor handoff — UniAgent AI
 
+## 2026-12-27 — exam sprint integration and Tech Lead correction
+
+All three workstreams landed directly on main at baseline `bcc545c`: exam goals/evidence-based practice, safe browser PDF/DOCX import, Folio integrated UI, and experimental RAG V6. Exact baseline Handoff CI 52097701518 and browser CI 52097701449 passed; Vercel production was READY. Public demo uses real Cloudflare by default, with quota and explicit approvals intact. The Tech Lead independently evaluated 96 sealed V6 cases (91 fresh live embeddings); genuine hybrid gate failed, so V6 stays disabled and 304 active notes remain unchanged. Fixed targeted source quiz routing (no generic cloze shortcut), exact source/count checks, unaccented task count, and Bayes terminology guidance. Local 397 tests passed, one actual browser test skipped for missing Chromium; build passed; browser CI and deployment must be checked on the new head. See [WORKLOG-P0.md](WORKLOG-P0.md) for partial live suite, independent RAG and production observations. Never mark incomplete live checks as passed; workers only need GitHub, Tech Lead owns provider/deploy. Keep direct-main updates non-force, never store secrets.
+
 
 ## 2026-12-27 — integrated competition sprint
 All three direct-main workstreams are present: adaptive study engine, experimental V5 RAG and local document parser, Folio cockpit/assistant rendering. Tech Lead baseline 9273cbd CI and production READY; 359/359 combined regression. Scoped live-provider fixes and 19-tool contract results are recorded in [WORKLOG-P0.md](WORKLOG-P0.md). V5 failed ranking gates and remains disabled; no web PDF/DOCX adapter, no new active index entries. Read the respective worklogs for feature boundaries. Do not treat candidate code, mocked UI tests, or provider contract replay as exhaustive production browser or answer-quality acceptance.

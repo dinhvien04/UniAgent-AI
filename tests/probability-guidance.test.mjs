@@ -15,6 +15,7 @@ test('probability guidance requires consistent joint and conditional denominator
   assert.match(payload.messages[0].content,/count\(A and B\)\/count\(B\)/);
   assert.match(payload.messages[0].content,/integer counts throughout/);
   assert.match(payload.messages[0].content,/preserve user-provided figures/);
+  assert.match(payload.messages[0].content,/5% false-positive rate means 95% specificity/);
   assert.equal(payload.tools,undefined);
   assert.equal(payload.messages.at(-1).content,prompt);
   return Response.json({choices:[{message:{content:'Xác suất có điều kiện là tỷ số giữa giao và biến cố điều kiện.'}}]});

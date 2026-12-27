@@ -3,7 +3,7 @@ import {searchKnowledge,KNOWLEDGE} from './knowledge.js';
 import {normalizeCommand,unsafeActionText,commandClauses,priorClarification,resolveTopic,dateFollowup,previousAnchor,boundedHistory} from './conversation.js';
 import {addDays,daysBetween,validDate,dateKey,clean,weightedGPA,makeTask,makeQuiz,makeFlashcards,completeTask,newId,COLORS,chunks} from './core.js';
 export const PAGES={dashboard:'Overview — deadlines, progress, GPA and study time',tasks:'Tasks — add, edit, complete, reopen, prioritize, delete and filter deadlines',calendar:'Study planner — weekly calendar, daily study plan and scheduled tasks',courses:'Courses & grades — course name, code, credits, 4.0 grade and weighted GPA',library:'Study materials — paste or import supported UTF-8 text/code files, search, edit, remove; browse the independent academic knowledge base',review:'Practice & review — quiz, flashcards, answers and review history',assistant:'AI Assistant — chat, document evidence and approval cards',settings:'Settings & data — connection mode, access code, themes, JSON export/import and reset'};
-export const SYSTEM_GUIDE='UniAgent is a local-first academic workspace. Pages: '+Object.entries(PAGES).map(([k,v])=>k+': '+v).join('; ')+'. Data is browser-local, not synced to school or calendar accounts. Dates are local YYYY-MM-DD; grades are 0–4, credits 1–30. A course can have no grade. Weighted GPA excludes ungraded courses. Completing a task logs its planned minutes once; reopening removes its linked log. Manual study logs are independent. Removing a course unlinks its tasks/materials, not deletes them. Practice is source-based and creating a set replaces that type of practice; historical attempts are retained. Never invent grades, exam schedules, user records, file contents or school policies. The academic knowledge base contains original topical notes with further-reading references; it is separate from personal materials. No PDF/DOCX parsing, external notifications, school integration, or automatic backups. Users may paste extracted text. Settings credentials, imports, resets and permanent bulk deletion are manual-only. Model proposals never execute until the user approves. Read-only answers need no tools. If scope or target is unclear, ask.';
+export const SYSTEM_GUIDE='UniAgent is a local-first academic workspace. Pages: '+Object.entries(PAGES).map(([k,v])=>k+': '+v).join('; ')+'. Data is browser-local, not synced to school or calendar accounts. Dates are local YYYY-MM-DD; grades are 0–4, credits 1–30. A course can have no grade. Weighted GPA excludes ungraded courses. Completing a task logs its planned minutes once; reopening removes its linked log. Manual study logs are independent. Removing a course unlinks its tasks/materials, not deletes them. Practice is source-based and creating a set replaces that type of practice; historical attempts are retained. Never invent grades, exam schedules, user records, file contents or school policies. The academic knowledge base contains original topical notes with further-reading references; it is separate from personal materials. PDF/DOCX text extraction is browser-local, previewed and saved only with user confirmation; scanned PDFs without selectable text need pasted text. No external notifications, school integration, or automatic backups. Settings credentials, imports, resets and permanent bulk deletion are manual-only. Model proposals never execute until the user approves. Read-only answers need no tools. If scope or target is unclear, ask.';
 export const fold=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
 const STOP=new Set('a an the is are in on at to for of and or with how what when where which i my me you can please help tra toi tao minh hay gi nao cua va trong cho ve co mot cac nhung nay do day lam nhu the'.split(' '));
 const words=s=>fold(s).match(/[\p{L}\p{N}]+/gu)?.filter(x=>x.length>1&&!STOP.has(x))||[];
@@ -25,7 +25,7 @@ export function queryDates(q,today){
  return [...new Set([...fold(q).matchAll(DATE_WORDS)].map(([date])=>Object.hasOwn(dateOffset,date)?addDays(today,dateOffset[date]):date).filter(validDate))];
 }
 
-const unfilteredTaskCount=q=>/^(?:(?:toi |tao |minh |tui |t |mk )?co bao nhieu (?:task(?:s)?|bai tap|cong viec|nhiem vu)(?: chua hoan thanh)?|bao nhieu (?:task(?:s)?|bai tap|cong viec|nhiem vu)(?: chua hoan thanh)?|how many (?:unfinished |pending )?tasks(?: are due| do i have| are due for me)?)$/.test(q);
+const unfilteredTaskCount=q=>/^(?:(?:toi |tao |minh |tui |t |mk )?co bao nhieu (?:task(?:s)?|bai tap|cong viec|nhiem vu)(?: chua hoan thanh)?|bao nhieu (?:task(?:s)?|bai tap|cong viec|nhiem vu)(?: chua hoan thanh)?|how many (?:unfinished |pending )?tasks(?: are due| do i have| are due for me)?)$/.test(q.replace(/\bco bn (?=tasks?\b|bai tap\b|cong viec\b|nhiem vu\b)/,'co bao nhieu '));
 // Resolve a date-only read follow-up against a recent explicit workspace question.
 // Never infer a different operation, course or date from assistant text.
 function workspaceDateQuestion(prompt,history,today){
@@ -135,6 +135,17 @@ export const GROUPS={
 };
 const actionWords=/\b(tao|them|lap|len|dat|doi|sua|cap nhat|chinh|xoa|bo|huy|hoan thanh|danh dau|mo lai|hoc xong|lam xong|chuyen|doi lich|dich|ghi|luu|mo|bat|tat|xuat|generate|create|add|edit|update|delete|remove|complete|reopen|mark|move|reschedule|log|set|open|switch|export|make|schedule|build|change|record|go to|plan|finish)\b/;
 const guideWords=/\b(explain|why|describe|define|compare|huong dan|cach (?:tao|them|xoa|sua|do|lam|mo|doi|ghi|xuat)|lam sao de|the nao|how (?:do|can|to)|what is|giai thich|dinh nghia|tai sao|vi sao|la gi|co nghia gi|phan biet)\b/;
+// Source-based practice with a focus, language or format constraint needs a
+// generated set, not the extractive whole-document shortcut.
+export function qualifiedPracticePrompt(prompt){
+ const raw=fold(prompt), q=raw.replace(/["“][^"”]*["”]/g,' ');
+ const source=q.match(/\b(?:tu|theo|dua tren|trong|from|based on|using)\s+(?:(?:toan bo|whole|entire|the)\s+)?(?:tai lieu|ghi chu|material|document|notes?|source)\b/);
+ if(!source)return false;
+ const before=q.slice(0,source.index);
+ return /\b(?:ve|chu de|tap trung|lien quan den|about|on|covering|focused on|regarding|topic|difficult|nang cao|sang tao|creative|tu luan)\b/.test(before)
+   ||/\b(?:bang tieng|tieng viet|tieng anh|in vietnamese|in english|multiple choice|lua chon|dap an|distractors?|ai.generated)\b/.test(q)
+   ||/\b(?:tap trung vao|chu de|lien quan den|ve|about|focused on|only about)\b/.test(q.slice(source.index+source[0].length));
+}
 function routeSingle(prompt){
  if(unsafeActionText(prompt))return {kind:'read',tools:[]};
  let q=normalizeCommand(prompt);
@@ -145,18 +156,18 @@ function routeSingle(prompt){
  if(/\b(task|tasks|deadline|bai tap|cong viec|nhiem vu|han nop|viec)\b/.test(q)||/\b(doi lich|reschedule|move|chuyen)\b/.test(q)&&/\b(ngay|mai|kia|today|tomorrow|day)\b/.test(q))groups.push('task');
  if(/\b(ke hoach|lich on|lich hoc|lich thi|plan|study schedule)\b/.test(q)&&/\b(lap|tao|len|plan|make|create|schedule|build|generate)\b/.test(q))groups.push('plan');
  if(/\b(mon hoc|mon|course|subject|tin chi|credits|diem|grade|gpa)\b/.test(q)&&!groups.includes('plan')&&!groups.includes('task'))groups.push('course');
- if(/\b(quiz|flashcard|flashcards|cau hoi|de thi|de on|trac nghiem|practice|bai kiem tra|the ghi nho)\b/.test(q))groups.push('practice');
+ if(/\b(quiz|questions?|flashcard|flashcards|cau hoi|de thi|de on|trac nghiem|practice|bai kiem tra|the ghi nho)\b/.test(q))groups.push('practice');
  if(/\b(tai lieu|ghi chu|material|document|note|notes)\b/.test(q)&&!groups.includes('practice'))groups.push('material');
  if(/\b((?:ghi|log|record|luu)\b.*\b(?:phut|gio|time|minutes|hours)|study time|nhat ky hoc)\b/.test(q)||/^(?:ghi|log|record)\b.*\b\d+(?:[.,]\d+)?\s*(?:p|h)\b/.test(q)&&/\b(?:hnay|hom nay|hom qua|ngay mai|today|yesterday|tomorrow|da hoc)\b/.test(q))groups.push('log');
  if(/\b(trang|giao dien|menu|theme|dark|light|che do|backup|sao luu|dashboard|settings|xuat du lieu|export|mo lich hoc|mo lich|open calendar|mo tai lieu|open library|mo quiz|open quiz|go to (?:tasks|courses|library|review|calendar|assistant|settings|dashboard))\b/.test(q))groups.push('interface');
  if(!groups.length)return {kind:'read',tools:[]};
  // The direct object of a command takes precedence over other words in its title.
- const object=q.match(/^(?:tao|them|sua|xoa|doi|cap nhat|huy|bo|delete|remove|create|add|edit|update|change|finish|complete|hoan thanh|danh dau|mo lai|reopen|mark|luu|ghi)\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em|t|mk)\s+)?(?:(?:[1-9]\d*|mot|a|new|moi|the)\s+)?(task[s]?|cong viec|bai tap|nhiem vu|viec|mon hoc|mon|course|subject|tai lieu|ghi chu|material|document|notes?|quiz|flashcards?|cau hoi|trac nghiem|the ghi nho)\b/)?.[1];
+ const object=q.match(/^(?:tao|them|sua|xoa|doi|cap nhat|huy|bo|delete|remove|create|add|edit|update|change|finish|complete|hoan thanh|danh dau|mo lai|reopen|mark|luu|ghi)\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em|t|mk)\s+)?(?:(?:[1-9]\d*|mot|a|new|moi|the)\s+)?(task[s]?|cong viec|bai tap|nhiem vu|viec|mon hoc|mon|course|subject|tai lieu|ghi chu|material|document|notes?|quiz|questions?|flashcards?|cau hoi|trac nghiem|the ghi nho)\b/)?.[1];
  const target=object&&(/^(?:task|cong viec|bai tap|nhiem vu|viec)/.test(object)?'task':/^(?:mon|course|subject)/.test(object)?'course':/^(?:tai lieu|ghi chu|material|document|note)/.test(object)?'material':'practice');
  if(guideWords.test(q)&&(!target||/\b(?:la gi|co nghia gi|the nao)\s*\??$/.test(q)))return {kind:'read',tools:[]};
  if(target){groups.splice(0,groups.length,target)}
  else if(/^ghi chu\b/.test(q))groups.splice(0,groups.length,'material');
- const verbScope=target?q.split(/\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em|t|mk)\s+)?(?:(?:[1-9]\d*|mot|a|new|moi|the)\s+)?(?:task[s]?|cong viec|bai tap|nhiem vu|viec|mon hoc|mon|course|subject|tai lieu|ghi chu|material|document|notes?|quiz|flashcards?|cau hoi|trac nghiem|the ghi nho)\b/)[0]:q;
+ const verbScope=target?q.split(/\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em|t|mk)\s+)?(?:(?:[1-9]\d*|mot|a|new|moi|the)\s+)?(?:task[s]?|cong viec|bai tap|nhiem vu|viec|mon hoc|mon|course|subject|tai lieu|ghi chu|material|document|notes?|quiz|questions?|flashcards?|cau hoi|trac nghiem|the ghi nho)\b/)[0]:q;
  const remove=/\b(xoa|bo|huy|delete|remove)\b/.test(verbScope);
  const create=/\b(tao|them|lap|len|dat|generate|create|add|make|build|plan|schedule)\b/.test(verbScope);
  const edit=/\b(doi|sua|cap nhat|chinh|chuyen|dich|edit|update|move|reschedule|change|set)\b/.test(verbScope);
@@ -184,8 +195,8 @@ function routeSingle(prompt){
   }
   if(g==='practice'&&!navigation&&create){
    if(/\b(flashcard|flashcards|the ghi nho)\b/.test(q))tools.push('create_flashcards');
-   if(/\b(quiz|cau hoi|de thi|de on|trac nghiem|practice|bai kiem tra)\b/.test(q))tools.push('create_practice');
-   if(/\b(tai lieu|ghi chu|material|document|notes|source)\b/.test(q))tools.push('generate_from_material');
+   if(/\b(quiz|questions?|cau hoi|de thi|de on|trac nghiem|practice|bai kiem tra)\b/.test(q))tools.push('create_practice');
+   if(/\b(tai lieu|ghi chu|material|document|notes|source)\b/.test(q)&&!qualifiedPracticePrompt(prompt))tools.push('generate_from_material');
   }
   if(g==='log')tools.push('log_study_time');
   if(g==='interface'){
@@ -232,7 +243,7 @@ export function analyzeIntent(prompt,history=[]){
 }
 export function routeIntent(prompt,history=[]){const {kind,tools}=analyzeIntent(prompt,history);return {kind,tools};}
 export function deterministicAnswer(prompt,c){
- const q=fold(prompt),vi=/[ăâđêôơưÀ-ỹ]/u.test(prompt)||/\b(toi|tao|minh|bao nhieu|hom nay|diem|tin chi|ngay mai|hom qua|ngay kia|thi sao)\b/.test(q),s=c.summary;
+ const q=fold(prompt),vi=/[ăâđêôơưÀ-ỹ]/u.test(prompt)||/\b(toi|tao|minh|bao nhieu|bn|hnay|hom nay|diem|tin chi|ngay mai|hom qua|ngay kia|thi sao)\b/.test(q),s=c.summary;
  // Unresolved references must not trigger fabricated evidence or a provider request.
  if(resolveTopic(prompt,c.history||[]).kind==='unresolved'&&routeIntent(prompt,c.history||[]).kind==='read')
   return vi?'Bạn muốn tôi giải thích chủ đề nào? Hãy nêu tên khái niệm hoặc tài liệu.':'Which topic should I explain? Please name the concept or material.';

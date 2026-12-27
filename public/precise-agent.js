@@ -1,4 +1,4 @@
-import {fold,queryDates,validateAction,PAGES} from './workspace-agent.js';
+import {fold,queryDates,validateAction,PAGES,qualifiedPracticePrompt} from './workspace-agent.js';
 import {addDays} from './core.js';
 import {dependentAction} from './conversation.js';
 const one=(rows,q,field)=>{const normalized=fold(q);const exact=rows.filter(r=>fold(r[field]).length>2&&normalized.includes(fold(r[field]))||r.code&&normalized.includes(fold(r.code)));if(exact.length===1)return exact[0];if(exact.length>1)return null;const tokens=new Set(normalized.match(/[a-z0-9]+/g)||[]);const matches=rows.filter(r=>fold(r[field]).split(/[^a-z0-9]+/).some(w=>w.length>=5&&tokens.has(w)&&!['applications','systems','information','study','course','review','prepare','complete','practice','notes','material'].includes(w)));return matches.length===1?matches[0]:null;};
@@ -104,12 +104,17 @@ function exactMaterialRename(prompt,ctx){
 
 export function preciseProposal(prompt,ctx,route){
  const q=fold(prompt),tools=route.tools;
- if(tools.includes('generate_from_material')&&tools.length<=3){
-   const material=one(ctx.materials,q,'title'),count=q.match(/\b(\d+)\s*(?:cau hoi|quiz|flashcards?|the ghi nho|questions?|cards?)\b/);
-   const wantFlash=/\b(flashcards?|the ghi nho)\b/.test(q),wantQuiz=/\b(quiz|cau hoi|trac nghiem|questions?)\b/.test(q);
-   if(material&&count&&(wantFlash||wantQuiz)&&!/\b(ai[- ]generated|tao moi nang cao|sang tao|creative)\b/.test(q)){
-     const action=validateAction('generate_from_material',{materialId:material.id,count:Number(count[1]),kind:wantFlash&&wantQuiz?'both':wantFlash?'flashcards':'quiz'},ctx);
-     if(action)return action;
+ // Only exact whole-document requests may use extractive cloze generation.
+ // A named document is not permission to drop topic/language/format qualifiers.
+ if(tools.includes('generate_from_material')&&tools.length<=3&&!qualifiedPracticePrompt(prompt)){
+   const m=q.trim().match(/^(?:hay |please )?(?:tao|generate|create|make)\s+(\d+)\s+(cau hoi(?: trac nghiem)?|quiz|questions?|flashcards?|the ghi nho)\s+(?:tu|from)\s+(?:(?:toan bo|the entire|the whole|entire|whole|the)\s+)?(?:tai lieu|ghi chu|documents?|materials?|notes?)\s+(.+)$/);
+   if(m){
+     const label=m[3].replace(/,\s*dung nguyen van tai lieu da luu[.!]?$/,'').replace(/[.!]$/,'').trim().replace(/^["“](.*)["”]$/,'$1');
+     const matches=ctx.materials.filter(row=>fold(row.title)===label);
+     if(matches.length===1){
+       const action=validateAction('generate_from_material',{materialId:matches[0].id,count:Number(m[1]),kind:/^(?:flashcards?|the ghi nho)$/.test(m[2])?'flashcards':'quiz'},ctx);
+       if(action)return action;
+     }
    }
  }
  if(tools.length!==1)return null;
