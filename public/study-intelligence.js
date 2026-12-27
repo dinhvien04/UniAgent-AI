@@ -277,7 +277,7 @@ function reviewsFrom(state,attempts,today,kinds){
    const entry={...id,kind,itemId:storedId(item.id)||null,index,...r,dueDate,status,
     identityQuality:tooLong?'truncated-unmatched':'exact-history-text',
     overdueDays:Math.max(0,distance(dueDate,today)),observedDays:history.length,
-    reviewPriority:r.lastCorrect===false?'relearn':r.recentFailedDays>=2?'reinforce':!r.lastReviewed?'new':'routine'};
+    reviewPriority:r.lastCorrect===false?'relearn':(r.recentFailedDays>=2||r.intervalReason==='same-day-relearning')?'reinforce':!r.lastReviewed?'new':'routine'};
    seen.set(id.key,entry);items.push(entry);
   }
  }
@@ -592,4 +592,231 @@ export function analyzeProgress(state,options={}){
  return {version:STUDY_INTELLIGENCE_VERSION,sample:data.sample,today:opts.today,
   progress,weaknesses:weakness,learningProfile:profile,reviews,plan,goalForecast:plan.goalForecast,recommendations:recommendationsFor(plan,weakness,reviews,progress,profile),
   diagnostics:{invalidTasks:tasks.invalid,invalidLogs:logs.invalid,duplicateLinkedLogs:logs.duplicates,invalidAttempts:parsed.invalid,truncated:data.truncated}};
+}
+
+// Additive exam/topic contract: existing v2 consumers keep their fields/version.
+// A topic is a uniquely linked current material, not an inferred knowledge concept.
+export const EXAM_INTELLIGENCE_VERSION=1;
+function topicLinks(state,attempts){
+ const links=sourceLinks(state);
+ for(const a of attempts)if(a.sourceBoundary)links.delete(a.source);
+ return links;
+}
+function exactReviewItems(state,reviews,links){
+ return reviews.items.filter(r=>r.identityQuality==='exact-history-text'&&links.has(r.source)&&
+  (state[r.kind==='quiz'?'quiz':'flashcards']?.length||0)<=MAX_ROWS);
+}
+function groupedBy(items,key){
+ const map=new Map();
+ for(const item of items){const k=key(item),g=map.get(k)||[];g.push(item);map.set(k,g);}
+ return map;
+}
+function comparableTrend(now,before,ambiguousKeys){
+ // Compare only the same exact recorded question/answer/kind/source keys.
+ // Different practice sets must not look like a change in ability.
+ const exactComparable=x=>!x.identityBoundary&&!ambiguousKeys.has(x.key);
+ const a=now.filter(exactComparable),b=before.filter(exactComparable);
+ const previousKeys=new Set(b.map(x=>x.key)),common=new Set(a.filter(x=>previousKeys.has(x.key)).map(x=>x.key));
+ const current=evidenceMetrics(a.filter(x=>common.has(x.key)),2),previous=evidenceMetrics(b.filter(x=>common.has(x.key)),2);
+ const comparable=current.signal!=='insufficient-evidence'&&previous.signal!=='insufficient-evidence';
+ const delta=comparable?current.errorRate-previous.errorRate:null;
+ return {commonItems:common.size,current,previous,errorRateDelta:delta,
+  direction:delta===null?'insufficient-comparable-evidence':delta<0?'fewer-observed-errors':delta>0?'more-observed-errors':'unchanged-observed-error-rate'};
+}
+function topicEvidence(group,active,from,previousFrom,today,ambiguousKeys){
+ const current=group.filter(a=>a.date>=from&&a.date<=today),previous=group.filter(a=>a.date>=previousFrom&&a.date<from);
+ const exact=new Set(current.filter(a=>!a.identityBoundary).map(a=>a.key));
+ const activeKeys=new Set(active.map(r=>r.key));
+ const covered=[...activeKeys].filter(k=>exact.has(k)).length;
+ const metrics=kind=>{
+  const now=current.filter(x=>x.kind===kind),before=previous.filter(x=>x.kind===kind);
+  return {current:evidenceMetrics(now,2),previous:evidenceMetrics(before,2),trend:comparableTrend(now,before,ambiguousKeys)};
+ };
+ return {quiz:metrics('quiz'),flashcards:metrics('flashcard'),
+  coverage:{currentItems:active.length,practicedCurrentItems:covered,unpracticedCurrentItems:active.length-covered,
+   coverageRate:ratio(covered,active.length),dueCurrentItems:active.filter(r=>r.status!=='scheduled').length,
+   recordedItemDays:dailyEvidence(current).length}};
+}
+function topicReportFrom(state,attempts,reviews,today,windowDays,data){
+ const from=shift(today,1-windowDays),previousFrom=shift(from,-windowDays),links=topicLinks(state,attempts);
+ const linked=attempts.filter(a=>links.has(a.source)),active=exactReviewItems(state,reviews,links);
+ const ambiguousKeys=new Set(reviews.items.filter(r=>r.identityQuality==='duplicate-history-text').map(r=>r.key));
+ const sourceAttempts=groupedBy(linked,a=>a.source),sourceItems=groupedBy(active,r=>r.source);
+ const topics=[...links].map(([source,link])=>({topicId:link.materialId,materialId:link.materialId,courseId:link.courseId,label:source,
+  ...topicEvidence(sourceAttempts.get(source)||[],sourceItems.get(source)||[],from,previousFrom,today,ambiguousKeys)}))
+  .sort((a,b)=>cmp(a.topicId,b.topicId));
+ const courseAttempts=groupedBy(linked,a=>links.get(a.source).courseId),courseItems=groupedBy(active,r=>links.get(r.source).courseId);
+ const courseCounts=groupedBy(rows(state.courses).filter(c=>storedId(c?.id)),c=>c.id);
+ const courses=[...courseCounts].flatMap(([courseId,matches])=>{
+  const name=str(matches[0]?.name,100);
+  if(matches.length!==1||!name||(state.courses?.length||0)>MAX_ROWS)return [];
+  return [{courseId,name,topicIds:topics.filter(t=>t.courseId===courseId).map(t=>t.topicId),
+   ...topicEvidence(courseAttempts.get(courseId)||[],courseItems.get(courseId)||[],from,previousFrom,today,ambiguousKeys)}];
+ }).sort((a,b)=>cmp(a.courseId,b.courseId));
+ const relevant=attempts.filter(a=>a.date>=previousFrom);
+ return {version:EXAM_INTELLIGENCE_VERSION,sample:data.sample,from,to:today,previousFrom,previousTo:shift(from,-1),windowDays,
+  courses,topics,diagnostics:{unlinkedAttempts:relevant.filter(a=>!links.has(a.source)).length,
+   unassignedCourseAttempts:relevant.filter(a=>!links.get(a.source)?.courseId).length,
+   unlinkedCurrentItems:reviews.items.length-active.length,unlinkedMaterials:rows(state.docs).length-topics.length,
+   invalidItems:reviews.invalidItems,duplicateItems:reviews.duplicateItems,truncatedItems:reviews.truncatedItems,truncated:data.truncated}};
+}
+export function analyzeStudyTopics(state,{today,timeZone='UTC',windowDays=30}={}){
+ requireToday(today);const data=countState(state);
+ if(!Number.isInteger(windowDays)||windowDays<1||windowDays>90)throw RangeError('windowDays must be 1–90');
+ const parsed=parseAttempts(state,today,timeZone),reviews=reviewsFrom(state,parsed.attempts,today,['flashcard','quiz']);
+ const result=topicReportFrom(state,parsed.attempts,reviews,today,windowDays,data);
+ return {...result,diagnostics:{...result.diagnostics,invalidAttempts:parsed.invalid}};
+}
+function checkedExamGoal(goal,topicReport){
+ if(!goal||typeof goal!=='object'||Array.isArray(goal)||!storedId(goal.courseId)||!day(goal.startDate)||!day(goal.deadline)||
+  goal.startDate>goal.deadline||distance(goal.startDate,goal.deadline)>=90)throw RangeError('examGoal requires a courseId and valid inclusive date range (max 90 days)');
+ if(!topicReport.courses.some(c=>c.courseId===goal.courseId))throw RangeError('examGoal course must uniquely exist');
+ const owned=topicReport.topics.filter(t=>t.courseId===goal.courseId);
+ const targetItems=goal.targetItems??null;
+ if(targetItems!==null&&(!Number.isInteger(targetItems)||targetItems<1||targetItems>2000))throw RangeError('examGoal.targetItems must be 1–2000 or null');
+ const ids=goal.materialIds===undefined?owned.map(t=>t.materialId):goal.materialIds;
+ if(!Array.isArray(ids)||ids.length>MAX_ROWS||new Set(ids).size!==ids.length||
+  Array.from(ids).some(id=>!owned.some(t=>t.materialId===id))||goal.materialIds!==undefined&&!ids.length)throw RangeError('examGoal.materialIds must be unique, linked materials of the selected course');
+ return {courseId:goal.courseId,startDate:goal.startDate,deadline:goal.deadline,targetItems,materialIds:[...ids].sort(cmp)};
+}
+function examReason(review,topic){
+ if(review.lastCorrect===false)return 'relearn-missed-item';
+ if(review.reviewPriority==='reinforce'||review.intervalReason==='same-day-relearning')return 'reinforce-after-lapse';
+ if(review.status==='new')return 'diagnostic-practice';
+ const signal=(review.kind==='quiz'?topic.quiz:topic.flashcards).current.signal;
+ if(signal==='needs-relearning')return 'target-observed-errors';
+ return 'spaced-recall';
+}
+const EXAM_REASON_RANK={'relearn-missed-item':0,'reinforce-after-lapse':1,'target-observed-errors':2,'diagnostic-practice':3,'spaced-recall':4};
+function examFrom(state,opts,examGoal,topicReport,reviews,parsed,basePlan){
+ const goal=checkedExamGoal(examGoal,topicReport),links=topicLinks(state,parsed.attempts);
+ const selected=topicReport.topics.filter(t=>goal.materialIds.includes(t.materialId));
+ const bySource=new Map(selected.map(t=>[t.label,t]));
+ const active=exactReviewItems(state,reviews,links).filter(r=>bySource.has(r.source));
+ const recent=parsed.attempts.filter(a=>!a.identityBoundary&&a.date>=goal.startDate&&a.date<=goal.deadline);
+ const evidence=groupedBy(dailyEvidence(recent),e=>e.key);
+ const candidates=active.map(r=>{
+  const topic=bySource.get(r.source),last=evidence.get(r.key)?.at(-1);
+  // Last observed day in the goal period must be error-free. Correct retries
+  // after a failure do not establish a successful distinct-item review.
+  const clean=Boolean(last&&!last.failed);
+  const early=r.dueDate>goal.deadline;
+  const firstDate=[opts.today,goal.startDate,early?goal.deadline:r.dueDate].sort(cmp).at(-1);
+  return {item:{kind:r.kind,index:r.index,itemId:r.itemId,key:r.key},materialId:topic.materialId,courseId:goal.courseId,
+   topicLabel:topic.label,reason:examReason(r,topic),dueDate:r.dueDate,earliestDate:firstDate,
+   timing:early?'exam-check-before-due':'on-or-after-due',recordedCleanReview:clean,
+   lastObservedInGoal:last?.date||null,lastGoalDayFailed:last?.failed??null,
+   lastReviewed:r.lastReviewed,observedDays:r.observedDays,lapses:r.lapses};
+ }).sort((a,b)=>Number(a.recordedCleanReview)-Number(b.recordedCleanReview)||
+  EXAM_REASON_RANK[a.reason]-EXAM_REASON_RANK[b.reason]||cmp(a.earliestDate,b.earliestDate)||cmp(a.dueDate,b.dueDate)||cmp(a.item.key,b.item.key));
+ const credited=candidates.filter(c=>c.recordedCleanReview),pending=candidates.filter(c=>!c.recordedCleanReview);
+ const target=goal.targetItems??(active.length||null),remaining=target===null?null:Math.max(0,target-credited.length);
+ const days=basePlan.days.filter(d=>d.date>=goal.startDate&&d.date<=goal.deadline).map(d=>({
+  date:d.date,capacityMinutes:d.capacityMinutes,taskAllocatedMinutes:d.allocatedMinutes,freeBeforeExamMinutes:d.freeMinutes,
+  allocatedMinutes:0,freeMinutes:d.freeMinutes,sessions:[]
+ }));
+ const duration=opts.reviewMinutesPerItem,placed=new Set();
+ // This is an alternative preview: task commitments are intact, exam sessions
+ // spend only the spare capacity. Do not combine with ordinary review sessions.
+ if(duration!==null&&remaining>0)for(const r of pending){
+  if(placed.size>=remaining)break;
+  // Rank first, then take the earliest feasible slot. With equal-duration
+  // sessions and a shared exam deadline, lower-ranked early/new cards must
+  // not displace an attainable missed item due tomorrow.
+  const d=days.find(d=>d.date>=r.earliestDate&&d.freeMinutes!==null&&d.freeMinutes>=duration);
+  if(!d)continue;
+  placed.add(r.item.key);d.allocatedMinutes+=duration;d.freeMinutes-=duration;
+  d.sessions.push({kind:'exam-review',...r,minutes:duration});
+ }
+ const available=days.reduce((n,d)=>n+(d.freeBeforeExamMinutes??0),0);
+ const unknownDates=days.filter(d=>d.freeBeforeExamMinutes===null).map(d=>d.date);
+ const outsideHorizon=goal.deadline>basePlan.through,expired=goal.deadline<opts.today;
+ const catalogGap=target===null?null:Math.max(0,target-active.length);
+ const unscheduled=remaining===null?null:Math.max(0,remaining-placed.size);
+ const incomplete=basePlan.diagnostics.invalidTasks>0||basePlan.diagnostics.invalidLogs>0||
+  basePlan.diagnostics.invalidAttempts>0||basePlan.diagnostics.truncated.length>0||topicReport.diagnostics.invalidItems>0||
+  basePlan.summary.unknownEffortTasks>0||topicReport.diagnostics.unlinkedMaterials>0||
+  topicReport.diagnostics.unlinkedCurrentItems>0||topicReport.diagnostics.unlinkedAttempts>0||topicReport.diagnostics.duplicateItems>0;
+ let risk;
+ if(target===null)risk='no-current-practice';
+ else if(!remaining)risk='achieved-recorded';
+ else if(expired)risk='expired-recorded-shortfall';
+ else if(catalogGap)risk='target-exceeds-catalog';
+ else if(outsideHorizon)risk='outside-horizon';
+ else if(duration===null)risk='review-duration-unknown';
+ else if(unscheduled)risk=unknownDates.length?'capacity-unknown':'opportunity-shortfall';
+ else risk='opportunities-fit';
+ const actions=[];
+ const add=(code,detail={})=>actions.push({code,...detail});
+ if(target===null||catalogGap)add('prepare-course-practice',{materialIds:goal.materialIds,missingDistinctItems:catalogGap});
+ if(!goal.materialIds.length)add('link-course-materials',{courseId:goal.courseId});
+ if(remaining>0&&outsideHorizon&&!expired)add('extend-preview',{minimumHorizonDays:Math.max(1,distance(opts.today,goal.deadline)+1)});
+ if(remaining>0&&duration===null&&!expired)add('set-review-duration');
+ if(remaining>0&&unknownDates.length&&!expired)add('confirm-exam-availability',{dates:unknownDates});
+ const neededExisting=remaining===null?null:Math.min(remaining,pending.length);
+ const unscheduledExisting=neededExisting===null?null:Math.max(0,neededExisting-placed.size);
+ const knownWholeReviewSlots=duration===null?null:days.reduce((n,d)=>n+Math.floor((d.freeBeforeExamMinutes??0)/duration),0);
+ const additionalMinutesAtLeast=duration===null||neededExisting===null||outsideHorizon||expired?null:Math.max(0,neededExisting*duration-available);
+ if(remaining>0&&duration!==null&&unscheduledExisting&&!expired&&!outsideHorizon){
+  // Lower bound only: date/spacing constraints and whole blocks may require
+  // reallocating known minutes even when the aggregate budget is sufficient.
+  add('reallocate-exam-time',{unscheduledItems:unscheduledExisting,additionalMinutesAtLeast,knownWholeReviewSlots,durationPerItem:duration});
+ }
+ if(expired&&remaining>0)add('revise-exam-goal',{remainingItems:remaining});
+ const next=days.find(d=>d.date===opts.today)?.sessions[0]||(duration===null?pending.find(c=>c.earliestDate<=opts.today):null);
+ if(!expired&&remaining>0&&next)add('review-next-exam-item',{item:next.item,materialId:next.materialId,reason:next.reason});
+ // A source with historical errors but no exact active questions needs a
+ // practice set, not fabricated card references or automatically generated data.
+ const practiceSuggestions=selected.flatMap(topic=>{
+  const available=candidates.filter(c=>c.materialId===topic.materialId);
+  return [['quiz',topic.quiz],['flashcard',topic.flashcards]].flatMap(([kind,metric])=>{
+   if(available.some(c=>c.item.kind===kind))return [];
+   const evidence=metric.current;
+   if(kind==='flashcard'&&!evidence.failedObservations)return [];
+   return [{materialId:topic.materialId,courseId:goal.courseId,topicLabel:topic.label,kind,
+    reason:evidence.failedObservations?'revisit-observed-errors':'collect-diagnostic-evidence',
+    observations:evidence.observations,failedObservations:evidence.failedObservations,signal:evidence.signal}];
+  });
+ }).sort((a,b)=>b.failedObservations-a.failedObservations||cmp(a.materialId,b.materialId)||cmp(a.kind,b.kind));
+ if(incomplete)add('check-exam-evidence',{diagnostics:basePlan.diagnostics,topicDiagnostics:topicReport.diagnostics});
+ const reasons=[];
+ const reason=(code,detail={})=>reasons.push({code,...detail});
+ if(target===null)reason('no-exact-current-items');
+ if(catalogGap)reason('catalog-gap',{items:catalogGap});
+ if(expired)reason('deadline-passed');
+ if(outsideHorizon)reason('deadline-outside-preview');
+ if(duration===null)reason('missing-review-duration');
+ if(unknownDates.length)reason('unknown-availability',{dates:unknownDates});
+ if(basePlan.summary.unknownEffortTasks)reason('unestimated-task-effort',{tasks:basePlan.summary.unknownEffortTasks});
+ if(unscheduledExisting&&duration!==null&&!expired&&!outsideHorizon){
+  if(additionalMinutesAtLeast>0)reason('not-enough-known-minutes',{additionalMinutesAtLeast});
+  else if(knownWholeReviewSlots<neededExisting)reason('fragmented-capacity',{knownWholeReviewSlots,neededSlots:neededExisting});
+  if(knownWholeReviewSlots>=neededExisting)reason('review-date-constraint',{unplacedItems:unscheduledExisting});
+ }
+ if(incomplete)reason('incomplete-inputs');
+ const topicProgress=selected.map(t=>{
+  const items=candidates.filter(c=>c.materialId===t.materialId),clean=items.filter(c=>c.recordedCleanReview).length;
+  return {materialId:t.materialId,topicLabel:t.label,currentItems:items.length,recordedCleanItems:clean,
+   pendingItems:items.length-clean,plannedItems:items.filter(c=>placed.has(c.item.key)).length,
+   recordedCoverageRate:ratio(clean,items.length)};
+ });
+ const breakdown=kind=>({currentItems:candidates.filter(c=>c.item.kind===kind).length,
+  recordedCleanItems:credited.filter(c=>c.item.kind===kind).length,plannedItems:pending.filter(c=>c.item.kind===kind&&placed.has(c.item.key)).length});
+ return {version:EXAM_INTELLIGENCE_VERSION,sample:basePlan.sample,today:opts.today,through:basePlan.through,goal,
+  topics:selected,topicProgress,basePlan,days,candidates,practiceSuggestions,progress:{targetItems:target,targetBasis:goal.targetItems===null?'current-exact-items':'explicit-item-count',
+   currentItems:active.length,recordedCleanItems:credited.length,remainingItems:remaining,recordedCompletionRate:target===null?null:Math.min(1,credited.length/target),
+   quiz:breakdown('quiz'),flashcards:breakdown('flashcard')},
+  forecast:{risk,confidence:incomplete||outsideHorizon||unknownDates.length||duration===null||target===null?'incomplete':'conditional',
+   daysUntilDeadline:distance(opts.today,goal.deadline),reviewMinutesPerItem:duration,knownSpareMinutes:available,unknownAvailabilityDates:unknownDates,
+   plannedDistinctItems:placed.size,plannedMinutes:placed.size*(duration??0),unscheduledTargetItems:unscheduled,unscheduledExistingItems:unscheduledExisting,catalogGap,
+   knownWholeReviewSlots,additionalMinutesAtLeast,reasons,
+   outsideHorizon,incompleteInputs:incomplete,expired},actions};
+}
+export function createExamPlan(state,options={}){
+ const opts=planOptions(options),data=countState(state),tasks=parseTasks(state),logs=parseLogs(state,opts.today);
+ const parsed=parseAttempts(state,opts.today,opts.timeZone),reviews=reviewsFrom(state,parsed.attempts,opts.today,['flashcard','quiz']);
+ const profile=learningProfileFrom(state,parsed.attempts,reviews,opts.today,30);
+ const topics=topicReportFrom(state,parsed.attempts,reviews,opts.today,30,data);
+ const basePlan=enrichPlan({...opts,reviewMinutesPerItem:null,studyGoal:null},tasks,logs,reviews,profile,data,parsed);
+ return examFrom(state,opts,options.examGoal,topics,reviews,parsed,basePlan);
 }
