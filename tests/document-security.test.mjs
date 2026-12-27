@@ -106,3 +106,8 @@ test('forged chunk identity, offsets and oversized query fail closed',()=>{
  assert.throws(()=>documentStudyEvidence({...doc,chunks:[{...doc.chunks[0],location:{paragraph:1,start:0,end:999}}]}),/INVALID/);
  assert.throws(()=>documentStudyEvidence(doc,{query:'a'.repeat(2501)}),/INVALID/);
 });
+test('well-formed PDF is explicitly unavailable on unsupported platform',{skip:process.platform==='linux'&&!pdfTools},async()=>{
+ // Cross-platform contract: malformed input validation is platform-independent.
+ if(process.platform!=='linux')await expectCode(extractLocalDocument(pdf(['Valid page.']),{name:'a.pdf'}),'EXTRACTOR_UNAVAILABLE');
+ else assert.equal((await extractLocalDocument(pdf(['Valid page.']),{name:'a.pdf'})).chunks.length,1);
+});
