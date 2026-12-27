@@ -36,12 +36,13 @@ test('focused real-model contract rejects wrong/missing source, count and extrac
   return (await handle(req,env,async(url,options)=>{
    if(url.includes('/ai/run/'))return new Response('',{status:503});
    const payload=JSON.parse(options.body);
-   assert.deepEqual(payload.tools.map(t=>t.function.name),['create_practice']);
+   assert.equal(payload.tools,undefined);
+   assert.match(payload.messages[0].content,/exactly 4 distinct plausible options/);
    assert.match(payload.messages[1].content,/Smart contracts are programs/);
-   return Response.json({choices:[{message:{tool_calls:[{function:{name,arguments:JSON.stringify(args)}}]}}]});
+   return Response.json({choices:[{message:name==='create_practice'?{content:JSON.stringify(args)}:{content:'{}',tool_calls:[{function:{name,arguments:JSON.stringify(args)}}]}}]});
   })).json();
  };
- for(const wrong of [[questions[0]],questions.map(q=>({...q,source:'AI-generated (verify)'})),questions.map(q=>({...q,source:state.docs[1].title}))]){
+ for(const wrong of [[questions[0]],questions.map(q=>({...q,options:q.options.slice(0,2)})),questions.map(q=>({...q,source:'AI-generated (verify)'})),questions.map(q=>({...q,source:state.docs[1].title}))]){
   assert.deepEqual((await call('create_practice',{questions:wrong})).actions,[]);
  }
  assert.deepEqual((await call('generate_from_material',{materialId:state.docs[0].id,count:2,kind:'quiz'})).actions,[]);
