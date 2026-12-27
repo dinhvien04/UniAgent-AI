@@ -940,3 +940,29 @@ html[lang=vi] .tag{text-transform:none}
 .exam-results .goal-track,.goal-forecast .goal-track{margin:4px 0;background:var(--control)}
 .exam-results .goal-track::-webkit-progress-bar,.goal-forecast .goal-track::-webkit-progress-bar{background:var(--control)}
 .exam-deadline{display:inline-block;white-space:nowrap}
+
+/* Competition refinement: language-aware, local-first reading and navigation. */
+.conversation-tools{display:flex;flex-wrap:wrap;gap:6px;padding:4px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
+.conversation-tools .button,.message-tools .button{min-height:44px;white-space:normal;text-align:start;color:var(--primary)}
+.message-author:focus-visible{outline:2px solid var(--primary);outline-offset:4px;border-radius:4px}
+.message-tools{display:flex;justify-content:flex-end;margin-top:4px}
+.message-tools .button{font-size:12px;padding:6px 10px}
+.markdown-answer math{font-family:math,serif;white-space:nowrap;font-size:1.08em}
+.math-display{max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);padding:12px;white-space:pre-wrap}
+.math-display math{min-width:max-content;margin-inline:auto}
+.math-literal{white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em}
+.markdown-table .math-table-center{text-align:center}
+.markdown-table .math-table-right{text-align:end;font-variant-numeric:tabular-nums}
+.library-jumps,.private-paging,.demo-tip-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.library-jumps{margin-bottom:16px}
+.library-jumps .button,.private-paging .button,.demo-tip-actions .button{min-height:44px;white-space:normal}
+.private-paging{justify-content:space-between}
+.private-search input.search{background:var(--surface);color:var(--ink);border:1px solid var(--control);border-radius:8px;padding:10px 12px;font:400 15px/1.4 var(--sans,system-ui)}
+.private-results h3:focus-visible,.library-jumps+.split h2:focus-visible,.private-doc-panel h2:focus-visible,.knowledge-card h2:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.next-review-cta{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.next-review-cta>div{display:grid;gap:3px;min-width:0;flex:1 1 200px;overflow-wrap:anywhere}
+.next-review-cta small{color:var(--muted)}
+.next-review-cta .button{min-height:44px}
+.demo-tip-actions{flex:0 1 auto;justify-content:flex-end}
+@media(max-width:760px){.conversation-tools{padding:4px 10px}.conversation-tools .button{font-size:12px}.message-tools .button{min-height:44px}.demo-tip-actions{justify-content:flex-start;width:100%}.math-display{padding:10px}}
+.math-inline{display:inline-block;max-width:100%;overflow:auto;vertical-align:middle}
