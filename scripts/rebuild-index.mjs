@@ -2,10 +2,12 @@
 import {createHash} from 'node:crypto';
 import {mkdir,mkdtemp,writeFile,rename,rm} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
+import {tmpdir} from 'node:os';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {KNOWLEDGE} from '../public/knowledge.js';
 import {CANDIDATE_KNOWLEDGE} from '../public/knowledge-candidate.js';
 import {EXPANSION_KNOWLEDGE} from '../public/knowledge-expansion.js';
+import {EXPANSION_V5_KNOWLEDGE} from '../public/knowledge-expansion-v5.js';
 import {EMBEDDING_MODEL as model,DIMENSIONS as dimensions,embeddingText,embedText,vectorNorm} from '../lib/vectors/embedding.js';
 import shards from '../lib/vectors/index.js';
 const dest=fileURLToPath(new URL('../lib/vectors/',import.meta.url));
@@ -91,14 +93,27 @@ export async function rebuildIndex(notes,existing,{destination=dest,full=false,a
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const flags=process.argv.slice(2);
-  if(flags.some(x=>!['--plan','--full','--candidate'].includes(x))||new Set(flags).size!==flags.length||flags.includes('--candidate')&&!flags.includes('--plan'))
-   throw Error('Usage: npm run index:rebuild -- [--plan] [--full] [--candidate (plan only)]');
-  const notes=flags.includes('--candidate')?[...KNOWLEDGE,...CANDIDATE_KNOWLEDGE,...EXPANSION_KNOWLEDGE]:KNOWLEDGE;
+  if(flags.some(x=>!['--plan','--full','--candidate','--candidate-export'].includes(x))||new Set(flags).size!==flags.length||flags.includes('--candidate')&&!flags.includes('--plan')||flags.includes('--candidate-export')&&(flags.includes('--plan')||flags.includes('--candidate')))
+   throw Error('Usage: npm run index:rebuild -- [--plan] [--full] [--candidate (plan only) | --candidate-export (isolated temporary output)]');
+  const notes=(flags.includes('--candidate')||flags.includes('--candidate-export'))?[...KNOWLEDGE,...CANDIDATE_KNOWLEDGE,...EXPANSION_KNOWLEDGE,...EXPANSION_V5_KNOWLEDGE]:KNOWLEDGE;
   const full=flags.includes('--full');
+  if(flags.includes('--candidate-export')){
+   // Explicit opt-in, isolated temp index. Never touch the active manifest.
+   const account=process.env.CF_ACCOUNT_ID,token=process.env.CF_AI_TOKEN;
+   if(!/^[a-f0-9]{32}$/i.test(account||'')||typeof token!=='string'||token.length<15||token.length>512)
+    throw Error('Set authorized CF_ACCOUNT_ID and CF_AI_TOKEN securely before exporting.');
+   const destination=await mkdtemp(join(tmpdir(),'uniagent-candidate-index-'));
+   try{
+    const summary=await rebuildIndex(notes,shards,{destination,full,account,token});
+    console.log(JSON.stringify({...summary,destination}));
+    console.log('Staged index only. No active corpus or manifest changed. Review separately before coordinated promotion.');
+   }catch(e){await rm(destination,{recursive:true,force:true});throw e;}
+  }else{
   const summary=flags.includes('--plan')?planIndex(notes,shards,{full}).summary:
    await rebuildIndex(notes,shards,{full,account:process.env.CF_ACCOUNT_ID,token:process.env.CF_AI_TOKEN});
   console.log(JSON.stringify(summary));
   console.log(flags.includes('--plan')?'Plan only. No network or filesystem writes.':
    'Complete. Run npm test/build; review and remove unused shards before committing.');
+  }
  }catch(e){console.error('Index rebuild failed: '+e.message);process.exitCode=1;}
 }
