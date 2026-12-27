@@ -834,3 +834,103 @@ html[lang=vi] .tag{text-transform:none}
 .learning-profile>h3:not(:first-child){margin-top:16px}
 @media(max-width:1000px){.adaptive-controls:has(#f-forecastGoal){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.adaptive-controls:has(#f-forecastGoal){grid-template-columns:1fr}.forecast-values{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-row{grid-template-columns:1fr}.goal-forecast{padding:12px}}
+
+/* Competition experience: evidence detail without changing Folio foundations. */
+.activity-values{margin-top:8px}
+.activity-values summary,.demo-checkpoints summary,.practice-approval summary,.extended-capacity summary,.more-reviews summary,.adaptive-risks summary{cursor:pointer;color:var(--primary);font-size:13px;font-weight:650;min-height:44px;display:list-item;align-content:center;overflow-wrap:anywhere}
+.activity-values table{border-collapse:collapse;width:100%;font-size:12px;line-height:1.45;font-variant-numeric:tabular-nums}
+.activity-values :is(th,td){padding:8px 4px;text-align:start;border-bottom:1px solid var(--line)}
+.activity-values td small{display:block;color:var(--muted)}
+.pulse-links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.pulse-links>span{font-size:12px;color:var(--muted);min-width:0;flex:1 1 200px}
+.pulse-links .button{min-height:44px}
+.adaptive-dashboard>small{flex-basis:100%;color:var(--muted)}
+.demo-checkpoints{border-top:1px solid var(--line)}
+.demo-checkpoints summary{min-height:36px}
+.demo-checkpoints ul{list-style:none;padding:0 0 8px;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.demo-checkpoints li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:2px 6px;align-items:start;background:var(--surface-2);border-radius:8px;padding:8px;font-size:13px;min-width:0}
+.demo-checkpoints li small{grid-column:2;color:var(--muted)}
+.demo-checkpoints li.done .ui-icon{color:var(--success)}
+.adaptive-controls:has(#f-forecastDeadline){grid-template-columns:repeat(4,minmax(0,1fr))}
+.adaptive-controls:has(#f-forecastDeadline) .button{grid-column:1/-1;justify-self:start}
+.risk-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0;flex:0 1 38%}
+.risk-actions .risk-label{max-width:none;text-align:end;overflow-wrap:anywhere}
+.risk-actions .button{min-height:44px;white-space:normal}
+.extended-capacity{margin-top:8px}
+.goal-forecast .goal-track{width:100%}
+.practice-approval{border-block:1px solid var(--line);margin:8px 0 12px}
+.practice-approval ol{padding:0 0 0 20px;margin:0 0 8px;line-height:1.5;font-size:14px}
+.practice-approval ol>li{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.practice-approval ol>li:last-child{border:0}
+.practice-approval ul{padding-left:20px;margin:6px 0}
+.practice-approval ul li{margin:4px 0}
+.practice-approval small{display:block;color:var(--muted)}
+.practice-approval .tag{white-space:normal}
+.action-card[data-status=failed]{border-left-color:var(--warning)}
+.action-card[data-status=failed] .approval-state{color:var(--warning);background:var(--warning-bg)}
+@media(max-width:1000px){.adaptive-controls:has(#f-forecastDeadline){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+ .demo-guide{padding:12px;margin-bottom:16px}
+ .demo-head{gap:8px}
+ .demo-head>div{flex-basis:205px}
+ .demo-steps{margin-top:10px}
+ .demo-checkpoints ul{grid-template-columns:1fr}
+ .demo-tip{padding-top:8px}
+ .adaptive-controls:has(#f-forecastDeadline){grid-template-columns:1fr}
+ .risk-actions{flex-basis:42%}
+}
+
+/* Exam Intelligence: alternate, explicitly selected course goal; do not stack capacity. */
+.exam-plan{display:grid;gap:12px;min-width:0}
+.exam-plan .card-head{margin-bottom:0}
+.exam-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;gap:12px}
+.exam-controls .field{min-width:0;margin:0}
+.exam-controls .button{min-height:44px;white-space:normal}
+.exam-results{display:grid;gap:12px;background:var(--surface-2);padding:16px;border:1px solid var(--line);border-radius:10px;min-width:0}
+.exam-results .forecast-head h3{overflow-wrap:anywhere}
+.exam-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.exam-metrics>div{display:grid;align-content:start;gap:4px;padding-left:12px;border-left:2px solid var(--line);min-width:0}
+.exam-metrics strong{font:400 24px/1.25 var(--serif);font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
+.exam-metrics small,.exam-topic small,.exam-pulse small{color:var(--muted);overflow-wrap:anywhere}
+.exam-kind{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px}
+.exam-kind strong{font-variant-numeric:tabular-nums}
+.exam-reasons{margin:0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.55}
+.exam-results>.button{justify-self:start;min-height:44px;white-space:normal;text-align:left}
+.exam-results details{border-top:1px solid var(--line)}
+.exam-results summary,.topic-evidence summary{cursor:pointer;color:var(--primary);font-weight:650;font-size:14px;min-height:44px;align-content:center;overflow-wrap:anywhere}
+.exam-topic{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+.exam-topic:last-child{border-bottom:0}
+.exam-day{padding:8px 0;display:grid;gap:5px}
+.exam-day .adaptive-session small{display:block;color:var(--muted)}
+.exam-pulse{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 0 0;border-top:1px solid var(--line);margin-top:12px}
+.exam-pulse>div{display:grid;gap:5px;flex:1 1 200px;min-width:0}
+.exam-pulse strong{overflow-wrap:anywhere}
+.exam-pulse .button{min-height:44px}
+.topic-evidence{margin-top:16px;min-width:0}
+.topic-evidence .profile-metrics strong{font-size:14px;line-height:1.4}
+@media(max-width:1000px){.exam-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.exam-controls{grid-template-columns:1fr}.exam-controls .button{justify-self:start}.exam-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.exam-results{padding:12px}.exam-metrics strong{font-size:22px}}
+
+.exam-plan>[data-action=clear-exam]{justify-self:start;min-height:44px}
+
+/* Local document review: a separate surface from persistent materials. */
+.private-doc-panel{display:grid;gap:12px;min-width:0}
+.private-doc-panel .card-head{margin-bottom:0}
+.private-doc-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:center}
+.private-doc-controls p{margin:0 0 8px;line-height:1.55}
+.private-doc-controls .file-label.disabled{opacity:.65;cursor:wait}
+.private-doc-controls .actions:empty,.private-status:empty{display:none}
+.private-status{font-weight:650;color:var(--primary);margin:6px 0;font-size:14px}
+#private-doc-content{min-width:0;overflow-wrap:anywhere}
+#private-doc-content:empty{display:none}
+.private-document-head{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:4px}
+.private-search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;margin-bottom:10px}
+.private-search label{display:grid;gap:5px;font-size:14px;font-weight:650;min-width:0}
+.private-search input{min-width:0;width:100%;min-height:44px}
+.private-doc-panel .button{min-height:44px;white-space:normal;text-align:start}
+.private-results,.private-study-pack{display:grid;gap:10px;margin-top:16px;min-width:0}
+.private-study-pack{border-top:1px solid var(--line);padding-top:14px}
+.private-excerpt{padding:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;min-width:0}
+.private-excerpt p{line-height:1.6;font-size:14px;white-space:pre-wrap;margin:6px 0 10px;overflow-wrap:anywhere}
+.private-excerpt small{display:block}
+@media(max-width:760px){.private-doc-controls,.private-search{grid-template-columns:1fr}.private-search button{justify-self:start}}
