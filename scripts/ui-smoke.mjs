@@ -59,7 +59,7 @@ try{
         }
         if(viewport.width<=760&&v==='dashboard'){const main=await p.locator('.focus-main').boundingBox(),actions=await p.locator('.focus-actions').boundingBox();assert.ok(actions.y>=main.y+main.height,'mobile focus actions must not overlap study count');const note=await p.locator('.sample-notice > span').boundingBox(),cta=await p.locator('.sample-notice .button').boundingBox();assert.ok(note.width>=210&&note.height<=(language==='vi'?70:50)&&cta.y>=note.y+note.height-1,'mobile sample notice must remain readable and stack its action');}
         if(viewport.width<=760&&v==='calendar')assert.ok(await p.locator('.calendar-week').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile agenda must not scroll horizontally');
-        if(v==='dashboard'){assert.equal(await p.locator('.weekly-goal .goal-value strong').textContent(),language==='vi'?'215 phút':'215 min');assert.ok(await p.locator('.week-ahead .goal-value strong').textContent());assert.equal(await p.locator('.bar-pair').count(),7);assert.equal(await p.locator('.learning-pulse .pulse-metrics strong').first().textContent(),'1');}
+        if(v==='dashboard'){assert.equal(await p.locator('.weekly-goal .goal-value strong').textContent(),language==='vi'?'215 phút':'215 min');assert.ok(await p.locator('.week-ahead .goal-value strong').textContent());assert.equal(await p.locator('.bar-pair').count(),7);assert.equal(await p.locator('.activity-values tbody tr').count(),7);await p.locator('.activity-values summary').click();assert.ok(await p.locator('.activity-values table').isVisible());assert.equal(await p.locator('.activity-values tbody tr').last().locator('td').first().textContent(),language==='vi'?'40 phút':'40 min');assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);await p.locator('.activity-values summary').click();assert.equal(await p.locator('.learning-pulse .pulse-metrics strong').first().textContent(),'1');}
         if(v==='review'){assert.equal(await p.locator('.practice-stats strong').first().textContent(),'—','no practice history is not 0% accuracy');assert.ok(await p.locator('.adaptive-review-queue').isVisible());assert.equal(await p.locator('.practice-jumps button').count(),3);}
         if(v==='calendar'){assert.ok(await p.locator('.adaptive-plan').isVisible());assert.equal(await p.locator('.adaptive-metrics strong').first().textContent(),'—','unknown availability is not zero');assert.equal(await p.locator('.capacity-meter.unknown').count(),7);assert.equal(await p.locator('#f-forecastGoal').inputValue(),'');assert.equal(await p.locator('.goal-forecast').count(),0);}
         if(v==='dashboard'){assert.equal(await p.locator('#app .focus-main h2').count(),1);assert.equal(await p.locator('.focus-number').textContent(),'1');assert.equal(await p.locator('.orbital-illustration').count(),0);}
@@ -70,7 +70,7 @@ try{
           assert.equal(await p.locator('.chat-starters button').count(),2);
           assert.ok(await p.locator('.chat-messages').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'conversation must not overflow');
         }
-        if(v==='library')assert.equal(await p.locator('#doc-upload').getAttribute('aria-label'),language==='vi'?'Nhập ghi chú hoặc mã nguồn':'Import notes or source code');
+        if(v==='library'){assert.equal(await p.locator('#doc-upload').getAttribute('aria-label'),language==='vi'?'Nhập ghi chú hoặc mã nguồn':'Import notes or source code');assert.doesNotMatch(await p.locator('#doc-upload').getAttribute('accept'),/\.pdf|\.docx/i);assert.match(await p.locator('.import-panel').textContent(),/PDF\/DOCX/);}
         if(v==='tasks')assert.equal(await p.locator('.chip[aria-pressed=true]').count(),1);
         if(v==='settings')assert.equal(await p.locator('.theme-option[aria-pressed=true]').count(),1);
         if(fullWorkflow||v==='dashboard'||v==='calendar')await screenshot(p,name+'-'+language+'-'+theme+'-'+v);
@@ -176,6 +176,14 @@ try{
     const dropped=p.locator('.action-card').last();await dropped.locator('[data-action=dismiss-action]').click();
     assert.equal(await dropped.getAttribute('data-status'),'dismissed');assert.equal(await taskCount(),localBefore+1);
     assert.ok(await dropped.locator('[data-action=apply-action]').isDisabled());
+    await ask('Edit task "Browser local revision" to 25 minutes');
+    const stale=p.locator('.action-card').last();assert.equal(await stale.getAttribute('data-status'),'pending');
+    if(drawer)await p.locator('#menu').click();await p.locator('[data-view=tasks]').click();
+    await p.locator('[data-action=task-filter][data-id=all]').click();
+    const changed=p.locator('.task-row').filter({hasText:'Browser local revision'});await changed.locator('[data-action=edit-task]').click();await p.locator('#f-minutes').fill('35');await submit(p);
+    if(drawer)await p.locator('#menu').click();await p.locator('[data-view=assistant]').click();
+    await stale.locator('[data-action=apply-action]').click();assert.equal(await stale.getAttribute('data-status'),'failed');assert.ok(await stale.locator('[data-action=apply-action]').isDisabled());assert.match(await stale.textContent(),/Not applied/);
+    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('uniagent-workspace-v1')).tasks.find(t=>t.title==='Browser local revision').minutes),35);
     // Mock only the server response: exercise real preview and approval logic without live keys/cost.
     let releaseResponse;const responseGate=new Promise(resolve=>{releaseResponse=resolve});
     await p.route('**/api/agent',async route=>{if(route.request().method()!=='POST')return route.continue();await responseGate;await route.fulfill({json:{mode:'ai',reply:'Sample test proposal <img src=x onerror=alert(1)>',actions:[{name:'create_task',title:'Browser approved task',courseId:'',date:new Date().toISOString().slice(0,10),priority:'medium',minutes:15}]}})});
@@ -207,18 +215,23 @@ try{
     // Unexpected prompts fail explicitly; never give a task proposal to every
     // non-English/nonmatching prompt, which hid the Vietnamese source path.
     const knowledgePrompt=drawer?'Giải thích tìm kiếm nhị phân':'Explain binary search';
+    const renamePrompt='Synthetic rename proposal',flashPrompt='Synthetic flashcard proposal',quizPrompt='Synthetic quiz proposal';
     const taskPrompt=drawer?'Tạo công việc Demo revision ngày mai 30 phút ưu tiên cao':'Create a task called Demo revision tomorrow for 30 minutes priority high';
     await p.route('**/api/agent',async route=>{
       if(route.request().method()==='GET')return route.fulfill({json:{public:{available:true},managed:true}});
       const body=route.request().postDataJSON();assert.deepEqual(body.config,{mode:'public'});publicPosts.push(body.prompt);
       if(body.prompt==='Public quota test')return route.fulfill({status:429,headers:{'Retry-After':'60'},json:{error:'Public AI quota reached. Please wait or try again after the daily reset.',code:'PUBLIC_QUOTA'}});
       if(body.prompt===knowledgePrompt)return route.fulfill({json:{mode:'ai',reply:['## Binary search','**Synthetic** provider response [K1]. Uncited [K2].','- Compare midpoint','- Narrow range','','```js','const result = values.find(x => x < 4); // '+ 'x'.repeat(160),'```','','| Step | Result |','| --- | --- |','| 1 | Found |','','<img src=x onerror=alert(1)>'].join('\n'),sources:[{key:'K1',title:'Binary search',reference:'Sample reference',url:'https://www.openstax.org/'}],references:[{key:'K2',title:'Further reading',url:'https://www.openstax.org/'}],actions:[],retrieval:{strategy:'hybrid',model:'@cf/baai/bge-m3',dimensions:1024}}});
+      if(body.prompt===renamePrompt)return route.fulfill({json:{mode:'workspace',inference:true,reply:'Review title-only proposal.',actions:[{name:'edit_material',materialId:'d1',title:'Demo blockchain renamed'}]}});
+      if(body.prompt===flashPrompt)return route.fulfill({json:{mode:'ai',reply:'Review the proposed flashcards.',actions:[{name:'create_flashcards',cards:[{question:'Which data structure is FIFO?',answer:'Queue <img src=x onerror=alert(1)>',source:'Graph basics / Đồ thị'},{question:'What does BFS use?',answer:'Queue',source:'Graph basics / Đồ thị'}]}]}});
+      if(body.prompt===quizPrompt)return route.fulfill({json:{mode:'ai',reply:'Review the proposed quiz.',actions:[{name:'create_practice',questions:[{question:'What does BFS use?',options:['Stack','Queue'],answer:'Queue',source:'Graph basics / Đồ thị'}]}]}});
       if(body.prompt===taskPrompt)return route.fulfill({json:{mode:'workspace',inference:true,reply:'Review the proposed task.',actions:[{name:'create_task',title:'Demo revision',courseId:'',date:new Date().toISOString().slice(0,10),priority:'high',minutes:30}]}});
       return route.fulfill({status:400,json:{error:'Unexpected synthetic demo prompt'}});
     });
     await p.locator('a[href="?demo=1#dashboard"]').click();await p.locator('.demo-guide').waitFor();
     if(drawer){await p.locator('#menu').click();await p.locator('#drawer-language').selectOption('vi');await p.keyboard.press('Escape');assert.equal(await p.locator('html').getAttribute('lang'),'vi');}
     assert.equal(await p.locator('.focus-number').textContent(),'1');
+    assert.equal(await p.locator('.demo-checkpoints li.done').count(),0);
     assert.equal(await p.locator('.demo-tip small').textContent(),drawer?'Bước 1/4':'Step 1 of 4');
     assert.equal(await p.locator('.weekly-goal progress').getAttribute('max'),'300');
     assert.equal(await p.getByText('Private normal workspace task',{exact:true}).count(),0);
@@ -229,6 +242,14 @@ try{
     assert.ok(await p.locator('.capacity-warning').isVisible(),'sample 90 minute availability has a real 10 minute shortfall');
     assert.ok(await p.locator('.risk-detail').first().isVisible());
     assert.equal(await p.locator('#f-forecastGoal').inputValue(),'300');
+    const originalDeadline=await p.locator('#f-forecastDeadline').inputValue();
+    const extended=await p.evaluate(date=>{const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+7);return d.toISOString().slice(0,10)},originalDeadline);
+    await p.locator('#f-forecastDeadline').fill(extended);await p.locator('#adaptive-form button').click();
+    assert.equal(await p.locator('.capacity-cell').count(),14);await p.locator('.extended-capacity summary').click();assert.ok(await p.locator('.extended-capacity .capacity-cell').last().isVisible());
+    assert.equal(Number(await p.locator('#nav-count').textContent()),demoBefore);
+    await p.locator('#f-forecastDeadline').fill(originalDeadline);await p.locator('#adaptive-form button').click();
+    assert.equal(await p.locator('.capacity-cell').count(),7);assert.equal(await p.locator('.demo-checkpoints li.done').count(),1);
+    await p.locator('.adaptive-risks [data-action=edit-task]').first().click();await p.locator('#modal').waitFor();assert.ok(await p.locator('#f-title').inputValue());await p.locator('#modal [data-action=close-modal]').last().click();assert.equal(Number(await p.locator('#nav-count').textContent()),demoBefore);
     assert.ok(await p.locator('.goal-forecast').isVisible());
     assert.equal(await p.locator('.goal-forecast .forecast-values strong').nth(1).textContent(),drawer?'260 phút':'260 min');
     await p.locator('#f-available').fill('120');await p.locator('#adaptive-form button').click();
@@ -247,6 +268,7 @@ try{
     assert.ok(Number(await p.locator('#nav-count').textContent())>demoBefore);
     await p.locator('.demo-steps [data-action=go-review]').click();
     assert.equal(await p.locator('.practice-stats strong').nth(0).textContent(),'—');
+    assert.ok(await p.locator('.more-reviews summary').isVisible());await p.locator('.more-reviews summary').click();assert.equal(await p.locator('.adaptive-review-queue [data-action=review-due]').count(),8);
     await click(p,'jump-quiz');assert.equal(await p.evaluate(()=>document.activeElement.closest('.quiz-panel')!==null),true);await click(p,'quiz-answer');assert.equal(await p.locator('.quiz-completion').getAttribute('aria-valuenow'),'1');assert.ok(await p.locator('.quiz-feedback').isVisible());assert.equal(await p.locator('.quiz-option.correct .option-result').count(),1);await click(p,'flip');await click(p,'flash-again');
     assert.notEqual(await p.locator('.practice-stats strong').nth(0).textContent(),'—');
     assert.equal(await p.locator('.practice-stats strong').nth(1).textContent(),'0 / 1');
@@ -258,6 +280,7 @@ try{
     const relearn=p.locator('[data-action=relearn-item]').first();assert.ok(await relearn.isVisible());
     await relearn.click();assert.equal(await p.locator('.practice-stats strong').nth(1).textContent(),'0 / 1','relearning navigation cannot rate a card');
     await screenshot(p,name+'-demo-review');
+    assert.equal(await p.locator('.demo-checkpoints li.done').count(),2);
     await p.locator('.demo-steps [data-action=go-assistant]').click();
     const demoTasks=Number(await p.locator('#nav-count').textContent());
     await p.locator('[data-action=chat-starter][data-id="2"]').click();
@@ -286,6 +309,7 @@ try{
     await p.locator('.action-card [data-action=apply-action]').last().click();
     assert.ok(await p.locator('.action-card[data-status=applied]').isVisible());
     assert.equal(Number(await p.locator('#nav-count').textContent()),demoTasks+1);
+    assert.equal(await p.locator('.demo-checkpoints li.done').count(),4);
     assert.deepEqual(publicPosts,[knowledgePrompt,taskPrompt],'localized demo knowledge and task prompts must both reach the API');
     assert.match(await p.locator('.chat-header .pill').textContent(),drawer?/AI đã kết nối/:/AI connected/);
     await p.locator('#prompt').fill('Public quota test');await p.locator('.chat-send').click();
@@ -299,6 +323,22 @@ try{
     assert.equal(await p.locator('#prompt').inputValue(),'Public quota test');
     assert.equal(publicPosts.length,3,'restore question only prefills, never auto retries');
     await p.locator('#prompt').fill('');
+    const requestProposal=async prompt=>{await p.locator('#prompt').fill(prompt);await p.locator('.chat-send').click();const card=p.locator('.action-card[data-status=pending]').last();await card.waitFor();return card};
+    if(drawer)await p.locator('#menu').click();await p.locator('[data-view=library]').click();
+    await p.locator('.document-row').filter({hasText:'Blockchain fundamentals (sample)'}).locator('[data-action=open-doc]').click();
+    const textBefore=await p.locator('#f-text').inputValue(),courseBefore=await p.locator('#f-courseId').inputValue();
+    await p.locator('#modal [data-action=close-modal]').last().click();
+    if(drawer)await p.locator('#menu').click();await p.locator('[data-view=assistant]').click();
+    const rename=await requestProposal(renamePrompt);assert.match(await rename.textContent(),/Demo blockchain renamed/);assert.ok((await rename.locator('.notice').textContent()).includes(drawer?'giữ nguyên':'unchanged'));
+    await rename.locator('[data-action=apply-action]').click();assert.equal(await p.locator('.action-card').last().getAttribute('data-status'),'applied');
+    if(drawer)await p.locator('#menu').click();await p.locator('[data-view=library]').click();
+    await p.getByText('Demo blockchain renamed',{exact:true}).waitFor();await p.locator('.document-row').filter({hasText:'Demo blockchain renamed'}).locator('[data-action=open-doc]').click();
+    const textAfter=await p.locator('#f-text').inputValue();assert.equal(textAfter,textBefore,'rename leaves all original note text unchanged');assert.equal(await p.locator('#f-courseId').inputValue(),courseBefore);await p.locator('#modal [data-action=close-modal]').last().click();
+    if(drawer)await p.locator('#menu').click();await p.locator('[data-view=assistant]').click();
+    const fq=await requestProposal(flashPrompt);await fq.locator('.practice-approval summary').click();assert.equal(await fq.locator('.practice-approval ol>li').count(),2);assert.equal(await fq.locator('.practice-approval img').count(),0);assert.match(await fq.locator('.practice-approval').textContent(),/Graph basics \/ Đồ thị/);assert.match(await fq.locator('.practice-approval').textContent(),/<img src=x/);
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);await screenshot(p,name+'-demo-practice-approval');await fq.locator('[data-action=apply-action]').click();assert.equal(await p.locator('.action-card').last().getAttribute('data-status'),'applied');
+    const qq=await requestProposal(quizPrompt);await qq.locator('.practice-approval summary').click();assert.equal(await qq.locator('.practice-approval .tag').count(),1);assert.match(await qq.locator('.practice-approval').textContent(),/Queue/);await qq.locator('[data-action=dismiss-action]').click();
+    await p.locator('.demo-steps [data-action=go-review]').click();assert.match(await p.locator('.flashcard').getAttribute('aria-label'),/FIFO/);assert.match(await p.locator('.quiz-question').textContent(),/blockchain/i);
     await p.locator('.demo-steps [data-action=go-dashboard]').click();
     assert.equal(await p.locator('.learning-pulse .pulse-metrics strong').nth(1).textContent(),'2','learning pulse is updated by real quiz and flashcard attempts');
     await p.locator('.demo-steps [data-action=go-assistant]').click();

@@ -834,3 +834,48 @@ html[lang=vi] .tag{text-transform:none}
 .learning-profile>h3:not(:first-child){margin-top:16px}
 @media(max-width:1000px){.adaptive-controls:has(#f-forecastGoal){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.adaptive-controls:has(#f-forecastGoal){grid-template-columns:1fr}.forecast-values{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-row{grid-template-columns:1fr}.goal-forecast{padding:12px}}
+
+/* Competition experience: evidence detail without changing Folio foundations. */
+.activity-values{margin-top:8px}
+.activity-values summary,.demo-checkpoints summary,.practice-approval summary,.extended-capacity summary,.more-reviews summary,.adaptive-risks summary{cursor:pointer;color:var(--primary);font-size:13px;font-weight:650;min-height:44px;display:list-item;align-content:center;overflow-wrap:anywhere}
+.activity-values table{border-collapse:collapse;width:100%;font-size:12px;line-height:1.45;font-variant-numeric:tabular-nums}
+.activity-values :is(th,td){padding:8px 4px;text-align:start;border-bottom:1px solid var(--line)}
+.activity-values td small{display:block;color:var(--muted)}
+.pulse-links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.pulse-links>span{font-size:12px;color:var(--muted);min-width:0;flex:1 1 200px}
+.pulse-links .button{min-height:44px}
+.adaptive-dashboard>small{flex-basis:100%;color:var(--muted)}
+.demo-checkpoints{border-top:1px solid var(--line)}
+.demo-checkpoints summary{min-height:36px}
+.demo-checkpoints ul{list-style:none;padding:0 0 8px;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.demo-checkpoints li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:2px 6px;align-items:start;background:var(--surface-2);border-radius:8px;padding:8px;font-size:13px;min-width:0}
+.demo-checkpoints li small{grid-column:2;color:var(--muted)}
+.demo-checkpoints li.done .ui-icon{color:var(--success)}
+.adaptive-controls:has(#f-forecastDeadline){grid-template-columns:repeat(4,minmax(0,1fr))}
+.adaptive-controls:has(#f-forecastDeadline) .button{grid-column:1/-1;justify-self:start}
+.risk-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0;flex:0 1 38%}
+.risk-actions .risk-label{max-width:none;text-align:end;overflow-wrap:anywhere}
+.risk-actions .button{min-height:44px;white-space:normal}
+.extended-capacity{margin-top:8px}
+.goal-forecast .goal-track{width:100%}
+.practice-approval{border-block:1px solid var(--line);margin:8px 0 12px}
+.practice-approval ol{padding:0 0 0 20px;margin:0 0 8px;line-height:1.5;font-size:14px}
+.practice-approval ol>li{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.practice-approval ol>li:last-child{border:0}
+.practice-approval ul{padding-left:20px;margin:6px 0}
+.practice-approval ul li{margin:4px 0}
+.practice-approval small{display:block;color:var(--muted)}
+.practice-approval .tag{white-space:normal}
+.action-card[data-status=failed]{border-left-color:var(--warning)}
+.action-card[data-status=failed] .approval-state{color:var(--warning);background:var(--warning-bg)}
+@media(max-width:1000px){.adaptive-controls:has(#f-forecastDeadline){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+ .demo-guide{padding:12px;margin-bottom:16px}
+ .demo-head{gap:8px}
+ .demo-head>div{flex-basis:205px}
+ .demo-steps{margin-top:10px}
+ .demo-checkpoints ul{grid-template-columns:1fr}
+ .demo-tip{padding-top:8px}
+ .adaptive-controls:has(#f-forecastDeadline){grid-template-columns:1fr}
+ .risk-actions{flex-basis:42%}
+}
