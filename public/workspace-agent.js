@@ -1,7 +1,10 @@
 // Shared, deterministic workspace data and action layer. Never evaluate model code.
 import {searchKnowledge,KNOWLEDGE} from './knowledge.js';
-import {normalizeCommand,unsafeActionText,commandClauses,priorClarification,resolveTopic,dateFollowup,previousAnchor,boundedHistory} from './conversation.js';
+import {normalizeCommand,unsafeActionText,commandClauses,priorClarification,resolveTopic,dateFollowup,previousAnchor,boundedHistory,isTopicFollowup} from './conversation.js';
 import {addDays,daysBetween,validDate,dateKey,clean,weightedGPA,makeTask,makeQuiz,makeFlashcards,completeTask,newId,COLORS,chunks} from './core.js';
+// The standalone file-origin preview deliberately has no connected study module.
+// The live app and Node handler share the same local-first implementation.
+const studyEngine=typeof location!=='undefined'&&location.protocol==='file:'?null:await import('./study-intelligence.js');
 export const PAGES={dashboard:'Overview — deadlines, progress, GPA and study time',tasks:'Tasks — add, edit, complete, reopen, prioritize, delete and filter deadlines',calendar:'Study planner — weekly calendar, daily study plan and scheduled tasks',courses:'Courses & grades — course name, code, credits, 4.0 grade and weighted GPA',library:'Study materials — paste or import supported UTF-8 text/code files, search, edit, remove; browse the independent academic knowledge base',review:'Practice & review — quiz, flashcards, answers and review history',assistant:'AI Assistant — chat, document evidence and approval cards',settings:'Settings & data — connection mode, access code, themes, JSON export/import and reset'};
 export const SYSTEM_GUIDE='UniAgent is a local-first academic workspace. Pages: '+Object.entries(PAGES).map(([k,v])=>k+': '+v).join('; ')+'. Data is browser-local, not synced to school or calendar accounts. Dates are local YYYY-MM-DD; grades are 0–4, credits 1–30. A course can have no grade. Weighted GPA excludes ungraded courses. Completing a task logs its planned minutes once; reopening removes its linked log. Manual study logs are independent. Removing a course unlinks its tasks/materials, not deletes them. Practice is source-based and creating a set replaces that type of practice; historical attempts are retained. Never invent grades, exam schedules, user records, file contents or school policies. The academic knowledge base contains original topical notes with further-reading references; it is separate from personal materials. PDF/DOCX text extraction is browser-local, previewed and saved only with user confirmation; scanned PDFs without selectable text need pasted text. No external notifications, school integration, or automatic backups. Settings credentials, imports, resets and permanent bulk deletion are manual-only. Model proposals never execute until the user approves. Read-only answers need no tools. If scope or target is unclear, ask.';
 export const fold=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
@@ -19,13 +22,16 @@ const uniqueRows=(rows)=>Array.from(new Map(rows.filter(r=>r.id).map(r=>[r.id,r]
 const matchScore=(value,query)=>{const q=new Set(words(query)),w=words(value);return w.reduce((n,x)=>n+(q.has(x)?1:0),0)/Math.sqrt(Math.max(1,w.length))};
 const rank=(rows,q,get,n)=>[...rows].map((v,i)=>({v,i,s:matchScore(get(v),q)})).sort((a,b)=>b.s-a.s||a.i-b.i).slice(0,n).map(x=>x.v);
 const countBy=(arr,key)=>arr.reduce((o,x)=>{const k=key(x);o[k]=(o[k]||0)+1;return o},Object.create(null));
-const DATE_WORDS=/\b(day after tomorrow|hom nay|hnay|ngay mai|ng mai|nmai|hom sau|toi mai|han mai|ngay kia|hom kia|hom qua|today|tomorrow|yesterday|\d{4}-\d{2}-\d{2})\b/g;
-const dateOffset={'day after tomorrow':2,'ngay kia':2,'hom kia':2,'ngay mai':1,'hom sau':1,tomorrow:1,'hom nay':0,hnay:0,'ng mai':1,nmai:1,'toi mai':1,'han mai':1,today:0,'hom qua':-1,yesterday:-1};
+const DATE_WORDS=/\b(day after tomorrow|hom nay|hnay|h nay|ngay mai|ng mai|nmai|n mai|hom sau|toi mai|han mai|ngay kia|hom kia|hom qua|today|tomorrow|yesterday|\d{4}-\d{2}-\d{2})\b/g;
+const dateOffset={'day after tomorrow':2,'ngay kia':2,'hom kia':2,'ngay mai':1,'hom sau':1,tomorrow:1,'hom nay':0,hnay:0,'h nay':0,'n mai':1,'ng mai':1,nmai:1,'toi mai':1,'han mai':1,today:0,'hom qua':-1,yesterday:-1};
 export function queryDates(q,today){
  return [...new Set([...fold(q).matchAll(DATE_WORDS)].map(([date])=>Object.hasOwn(dateOffset,date)?addDays(today,dateOffset[date]):date).filter(validDate))];
 }
 
-const unfilteredTaskCount=q=>/^(?:(?:toi |tao |minh |tui |t |mk )?co bao nhieu (?:task(?:s)?|bai tap|cong viec|nhiem vu)(?: chua hoan thanh)?|bao nhieu (?:task(?:s)?|bai tap|cong viec|nhiem vu)(?: chua hoan thanh)?|how many (?:unfinished |pending )?tasks(?: are due| do i have| are due for me)?)$/.test(q.replace(/\bco bn (?=tasks?\b|bai tap\b|cong viec\b|nhiem vu\b)/,'co bao nhieu '));
+const readShorthand=q=>q.replace(/\b(?:co )?bn (?=tasks?\b|cv\b|bt\b|cong viec\b|bai tap\b|nhiem vu\b)/g,'co bao nhieu ')
+ .replace(/\b(bao nhieu) (?:cv|bt|nv)\b/g,'$1 task').replace(/\bh nay\b/g,'hom nay').replace(/\bn mai\b/g,'ngay mai')
+ .replace(/\b(?:t|mk|tui)\s+(?=(?:co |da )?(?:hoc|bao nhieu|gpa))/g,'minh ');
+const unfilteredTaskCount=q=>/^(?:(?:toi |tao |minh |tui |t |mk )?co bao nhieu (?:task(?:s)?|bai tap|cong viec|nhiem vu)(?: chua hoan thanh)?|bao nhieu (?:task(?:s)?|bai tap|cong viec|nhiem vu)(?: chua hoan thanh)?|how many (?:unfinished |pending )?tasks(?: are due| do i have| are due for me)?)$/.test(readShorthand(q));
 // Resolve a date-only read follow-up against a recent explicit workspace question.
 // Never infer a different operation, course or date from assistant text.
 function workspaceDateQuestion(prompt,history,today){
@@ -33,7 +39,7 @@ function workspaceDateQuestion(prompt,history,today){
  if(!replacement||routeIntent(prompt,history).kind!=='read')return null;
  const date=queryDates(replacement,today)[0],anchor=previousAnchor(history,h=>!!dateFollowup(h));
  if(!date||!anchor||routeIntent(anchor).kind!=='read')return null;
- const q=fold(anchor).replace(/[?!.,;:]+$/,'').trim(),matches=[...q.matchAll(DATE_WORDS)];
+ const q=readShorthand(fold(anchor)).replace(/[?!.,;:]+$/,'').trim(),matches=[...q.matchAll(DATE_WORDS)];
  if(matches.length!==1||queryDates(q,today).length!==1)return null;
  // The only deterministic counts below are unfiltered due tasks and recorded study time.
  // Remove the date before testing a narrow allowlist of question structures.
@@ -92,10 +98,113 @@ export function materialSearch(docs,query,limit=5,courses=[]){
   return chosen.sort((a,b)=>b.score-a.score).map(({matched,...r})=>r);
 }
 const recent=(rows,n)=>rows.slice(-n);
+// Only explicit personal-study questions receive the aggregate projection.
+// An academic question about flashcards as a concept does not opt in.
+export function studyEvidenceRequest(query){
+ const q=fold(query);
+ return /\b(?:diem yeu|diem manh|lo hong kien thuc|hoc luc|mon nao (?:yeu|can on|can hoc|dang yeu|dang can on)|phan nao (?:yeu|can on)|kien thuc (?:chua|con) (?:vung|yeu)|on thi|ke hoach on|lo trinh on|weak areas|weak subjects|exam (?:plan|revision|preparation)|study (?:progress|plan)|ket qua (?:quiz|flashcard|luyen tap)|tien do hoc|hoc lai|can on lai|luyen .{0,100} den muc nao)\b/.test(q)||
+  /\b(?:minh|toi|tao|tui|my)\b/.test(q)&&/\b(?:quiz|flashcards?|luyen tap|thanh thao|on tap|diem yeu)\b/.test(q);
+}
+const boundedNamedCourses=(courses,q)=>courses.filter(c=>[c.name,c.code].some(v=>{
+ const label=fold(v).trim();if(label.length<2)return false;
+ return (' '+fold(q).replace(/[^a-z0-9]+/g,' ')+' ').includes(' '+label.replace(/[^a-z0-9]+/g,' ')+' ');
+}));
+function explicitBudget(query,pattern){
+ const q=fold(query),matches=[...q.matchAll(pattern)];
+ if(matches.length!==1)return null;
+ const n=Number(matches[0][1].replace(',','.'))*(/^(?:h|gio|hours?)$/.test(matches[0][2])?60:1);
+ return Number.isInteger(n)&&n>=0&&n<=1440?n:null;
+}
+function projectStudy(state,query,raw,history,today,courses){
+ if(!studyEngine||!studyEvidenceRequest(query+' '+raw))return undefined;
+ try{
+  const timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+  const matches=boundedNamedCourses(courses,query),courseId=matches.length===1?matches[0].id:null;
+  const q=fold(query),dates=queryDates(query,today);
+  const daily=/\b(?:moi ngay|hang ngay|per day|daily)\s*(?:chi con |chi |con |ranh |co |hoc |duoc |toi da )?(\d+(?:[.,]\d+)?)\s*(p|phut|h|gio|minutes?|hours?)\b/g;
+  const perItem=/\b(?:moi cau(?: hoi)?|moi the|per item|per question)\s*(?:mat |khoang |can )?(\d+(?:[.,]\d+)?)\s*(p|phut|h|gio|minutes?|hours?)\b/g;
+  // Recompute from the latest workspace, not a previous assistant plan.
+  // Only a narrow read-only daily-budget follow-up can replace this field.
+  const follow=resolveTopic(raw,history).kind==='topic-followup';
+  let budgetQuery=query;
+  const changesDaily=value=>/\b(?:moi ngay|hang ngay|per day|daily)\b/.test(fold(value));
+  if(follow){
+   if(changesDaily(raw))budgetQuery=raw;
+   else{
+    // Preserve the most recent explicit budget update in the same thread.
+    // A subject switch or malformed history stops the scan.
+    const turns=boundedHistory(history);let i=turns.length-1;
+    if(turns[i]?.role==='assistant')i--;
+    for(;i>=0;i-=2){
+     if(turns[i]?.role!=='user'||!isTopicFollowup(turns[i].text))break;
+     if(changesDaily(turns[i].text)){budgetQuery=turns[i].text;break;}
+     if(turns[i-1]?.role!=='assistant')break;
+    }
+   }
+  }
+  const budget=explicitBudget(budgetQuery,daily),duration=explicitBudget(query,perItem);
+  let examOptions=null;
+  if(courseId&&/\b(?:thi|exam)\b/.test(q)&&/\b(?:on|ke hoach|lo trinh|plan|revision|preparation)\b/.test(q)&&dates.length===1&&dates[0]>=today&&daysBetween(today,dates[0])<90){
+   examOptions={horizonDays:Math.min(30,daysBetween(today,dates[0])+1),availability:{defaultMinutes:budget},
+    reviewMinutesPerItem:duration!==null&&duration>=1&&duration<=60?duration:null,
+    examGoal:{courseId,startDate:today,deadline:dates[0]}};
+  }
+  return studyEngine.projectStudyEvidence(state,{today,timeZone,courseId,examOptions});
+ }catch{return undefined} // malformed/imported state does not invent a fallback report.
+}
+function sanitizeStudyEvidence(value,courses,materials,today){
+ if(!value||value.version!==1||!valDate(value.from)||value.to!==today||daysBetween(value.from,today)!==29)return undefined;
+ const count=(x,max=2000)=>int(x,0,max);
+ const metric=m=>{
+  const observations=count(m?.observations,1000),failedObservations=count(m?.failedObservations,1000),activeDays=count(m?.activeDays,30),distinctItems=count(m?.distinctItems,1000);
+  if([observations,failedObservations,activeDays,distinctItems].includes(null)||failedObservations>observations||activeDays>observations||distinctItems>observations||
+   (observations>0&&(!activeDays||!distinctItems)))return null;
+  const signal=activeDays<3||distinctItems<2?'insufficient-evidence':failedObservations/observations>=.4?'needs-relearning':failedObservations?'mixed-evidence':'consistent-success';
+  return {observations,failedObservations,activeDays,distinctItems,signal};
+ };
+ const measures=r=>{
+  const quiz=metric(r?.quiz),flashcards=metric(r?.flashcards),currentItems=count(r?.coverage?.currentItems),practicedCurrentItems=count(r?.coverage?.practicedCurrentItems),dueCurrentItems=count(r?.coverage?.dueCurrentItems);
+  if(!quiz||!flashcards||[currentItems,practicedCurrentItems,dueCurrentItems].includes(null)||practicedCurrentItems>currentItems||dueCurrentItems>currentItems)return null;
+  return {quiz,flashcards,coverage:{currentItems,practicedCurrentItems,dueCurrentItems}};
+ };
+ const courseRows=uniqueRows(list(value.courses,8).flatMap(r=>{const c=courses.find(c=>c.id===r.courseId),m=measures(r);return c&&m?[{id:c.id,courseId:c.id,name:c.name,...m}]:[]}));
+ const topicRows=uniqueRows(list(value.topics,12).flatMap(r=>{const d=materials.find(d=>d.id===r.materialId),m=measures(r);return d&&m&&d.courseId===(r.courseId||'')?[{id:d.id,materialId:d.id,courseId:d.courseId||null,label:d.title,...m}]:[]}));
+ const cov=value.coverage||{};
+ const coverage={courses:count(cov.courses,1000),topics:count(cov.topics,1000),invalidAttempts:count(cov.invalidAttempts,1000),unlinkedAttempts:count(cov.unlinkedAttempts,1000),unlinkedCurrentItems:count(cov.unlinkedCurrentItems),truncated:cov.truncated===true};
+ if(Object.values(coverage).some(v=>v===null)||coverage.courses<courseRows.length||coverage.topics<topicRows.length)return undefined;
+ let exam=null;
+ const e=value.exam;
+ if(e&&courses.some(c=>c.id===e.courseId)&&valDate(e.deadline)&&e.deadline>=today&&daysBetween(today,e.deadline)<90&&
+  ['no-current-practice','achieved-recorded','expired-recorded-shortfall','target-exceeds-catalog','outside-horizon','review-duration-unknown','capacity-unknown','opportunity-shortfall','opportunities-fit'].includes(e.risk)&&
+  ['conditional','incomplete'].includes(e.confidence)){
+  const dailyMinutes=e.dailyMinutes===null?null:int(e.dailyMinutes,0,1440),reviewMinutesPerItem=e.reviewMinutesPerItem===null?null:int(e.reviewMinutesPerItem,1,60);
+  const targetItems=e.targetItems===null?null:count(e.targetItems),remainingItems=e.remainingItems===null?null:count(e.remainingItems),recordedCleanItems=count(e.recordedCleanItems),plannedDistinctItems=count(e.plannedDistinctItems),knownSpareMinutes=count(e.knownSpareMinutes,43200),unknownAvailabilityDays=count(e.unknownAvailabilityDays,30);
+  const additionalMinutesAtLeast=e.additionalMinutesAtLeast===null?null:count(e.additionalMinutesAtLeast,120000);
+  const days=list(e.days,30).map(d=>({date:valDate(d.date),capacityMinutes:d.capacityMinutes===null?null:int(d.capacityMinutes,0,1440),taskMinutes:int(d.taskMinutes,0,1440),reviewMinutes:int(d.reviewMinutes,0,1440)}));
+  const valid=days.length===Math.min(30,daysBetween(today,e.deadline)+1)&&days.every((d,i)=>d.date===addDays(today,i)&&d.taskMinutes!==null&&d.reviewMinutes!==null&&
+   (d.capacityMinutes===null?d.taskMinutes===0&&d.reviewMinutes===0:d.taskMinutes+d.reviewMinutes<=d.capacityMinutes))&&
+   [recordedCleanItems,plannedDistinctItems,knownSpareMinutes,unknownAvailabilityDays].every(x=>x!==null)&&
+   (e.dailyMinutes===null||dailyMinutes!==null)&&(e.reviewMinutesPerItem===null||reviewMinutesPerItem!==null)&&
+   (e.targetItems===null?remainingItems===null:targetItems!==null&&remainingItems===Math.max(0,targetItems-recordedCleanItems))&&
+   days.reduce((n,d)=>n+(d.capacityMinutes===null?0:d.capacityMinutes-d.taskMinutes),0)===knownSpareMinutes&&
+   days.filter(d=>d.capacityMinutes===null).length===unknownAvailabilityDays&&
+   days.reduce((n,d)=>n+d.reviewMinutes,0)===plannedDistinctItems*(reviewMinutesPerItem??0)&&
+   (reviewMinutesPerItem!==null||plannedDistinctItems===0)&&plannedDistinctItems<=(remainingItems??0);
+  const allowedReasons=['no-exact-current-items','catalog-gap','deadline-passed','deadline-outside-preview','missing-review-duration','unknown-availability','unestimated-task-effort','not-enough-known-minutes','fragmented-capacity','review-date-constraint','incomplete-inputs'];
+  const priorities=uniqueRows(list(e.priorities,12).flatMap(r=>{
+   const d=materials.find(d=>d.id===r.materialId&&d.courseId===e.courseId),pendingItems=count(r.pendingItems),plannedItems=count(r.plannedItems);
+   return d&&pendingItems!==null&&plannedItems!==null&&plannedItems<=pendingItems&&['relearn-missed-item','reinforce-after-lapse','target-observed-errors','diagnostic-practice','spaced-recall'].includes(r.reason)?[{id:d.id,materialId:d.id,label:d.title,pendingItems,plannedItems,reason:r.reason}]:[];
+  }));
+  if(valid)exam={courseId:e.courseId,deadline:e.deadline,dailyMinutes,reviewMinutesPerItem,risk:e.risk,confidence:e.confidence,targetItems,recordedCleanItems,remainingItems,knownSpareMinutes,plannedDistinctItems,additionalMinutesAtLeast,unknownAvailabilityDays,days,reasons:Array.isArray(e.reasons)?[...new Set(e.reasons.filter(r=>allowedReasons.includes(r)))]:[],priorities};
+ }
+ return {version:1,from:value.from,to:today,courses:courseRows,topics:topicRows,coverage,exam};
+}
+
 export function workspaceContext(state,query,{today=dateKey(),page='assistant',history=[],mode='local'}={}){
   history=boundedHistory(history);
+  const rawQuery=query;
   query=contextQuery(query,history,today);
-  const courses=list(state.courses),tasks=list(state.tasks),docs=list(state.docs),logs=list(state.studyLog),attempts=list(state.practiceHistory,5000);
+  const courses=list(state.courses),tasks=list(state.tasks),docs=list(state.docs),logs=list(state.studyLog).filter(l=>valDate(l.date)&&num(l.minutes,0,1440)!==null),attempts=list(state.practiceHistory,5000).filter(a=>['quiz','flashcard'].includes(a.kind)&&typeof a.correct==='boolean'&&iso(a.date)&&typeof a.question==='string'&&a.question.trim()&&typeof a.answer==='string'&&a.answer.trim());
   const names=new Map(courses.map(c=>[c.id,c.name]));
   const open=tasks.filter(t=>!t.done);
   const requestedDates=queryDates(query,today);
@@ -108,12 +217,17 @@ export function workspaceContext(state,query,{today=dateKey(),page='assistant',h
   const freshAttempts=recent(attempts,30);
   const quizAttempts=attempts.filter(a=>a.kind==='quiz');
   const wrongSources=countBy(quizAttempts.filter(a=>!a.correct),a=>a.source||'General');
-  const summary={sample:!!state.sample,courseCount:courses.length,taskCount:tasks.length,pending:open.length,completed:tasks.length-open.length,overdue:open.filter(t=>t.date&&t.date<today).length,dueToday:open.filter(t=>t.date===today).length,credits:courses.reduce((n,c)=>n+(Number(c.credits)||0),0),gpa:weightedGPA(courses),documentCount:docs.length,quizCount:list(state.quiz).length,flashcardCount:list(state.flashcards).length,quizAttempts:quizAttempts.length,quizCorrect:quizAttempts.filter(a=>a.correct).length,flashcardReviews:attempts.filter(a=>a.kind==='flashcard').length,studyMinutesToday:studyByDate.at(-1).minutes,studyMinutes7:studyByDate.slice(-7).reduce((n,d)=>n+d.minutes,0),studyMinutes30:studyByDate.reduce((n,d)=>n+d.minutes,0)};
-  return {today,page,mode,theme:state.theme,summary,courses:courseRows,tasks:[...selected.values()].map(t=>({id:t.id,title:t.title,courseId:t.courseId,date:t.date,priority:t.priority,minutes:t.minutes,done:t.done,completedAt:t.completedAt||''})),materials:rank(docs,query,d=>d.title+' '+names.get(d.courseId),40).map(d=>({id:d.id,title:d.title,courseId:d.courseId,characters:d.text.length})),sources:materialSearch(docs,query,5,courses),calendar:allDates.slice(0,20).map(date=>({date,open:open.filter(t=>t.date===date).length,minutes:open.filter(t=>t.date===date).reduce((n,t)=>n+(Number(t.minutes)||0),0)})),studyByDate,practice:{recent:freshAttempts,weakSources:Object.entries(wrongSources).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([source,wrong])=>({source,wrong}))},coverage:{courses:courseRows.length,tasks:selected.size,materials:Math.min(docs.length,40)},history:history.slice(-8)};
+  const summary={sample:!!state.sample,courseCount:courses.length,taskCount:tasks.length,pending:open.length,completed:tasks.length-open.length,overdue:open.filter(t=>t.date&&t.date<today).length,dueToday:open.filter(t=>t.date===today).length,credits:courses.reduce((n,c)=>n+(Number(c.credits)||0),0),gpa:weightedGPA(courses.filter(c=>int(Number(c.credits),1,30)!==null&&c.grade!==undefined&&c.grade!==null&&String(c.grade).trim()!=='')),documentCount:docs.length,quizCount:list(state.quiz).length,flashcardCount:list(state.flashcards).length,quizAttempts:quizAttempts.length,quizCorrect:quizAttempts.filter(a=>a.correct).length,flashcardReviews:attempts.filter(a=>a.kind==='flashcard').length,studyMinutesToday:studyByDate.at(-1).minutes,studyMinutes7:studyByDate.slice(-7).reduce((n,d)=>n+d.minutes,0),studyMinutes30:studyByDate.reduce((n,d)=>n+d.minutes,0)};
+  const studyEvidence=projectStudy(state,query,rawQuery,history,today,courses);
+  return {today,page,mode,theme:state.theme,summary,...(studyEvidence?{studyEvidence}:{}),courses:courseRows,tasks:[...selected.values()].map(t=>({id:t.id,title:t.title,courseId:t.courseId,date:t.date,priority:t.priority,minutes:t.minutes,done:t.done,completedAt:t.completedAt||''})),materials:rank(docs,query,d=>d.title+' '+names.get(d.courseId),40).map(d=>({id:d.id,title:d.title,courseId:d.courseId,characters:d.text.length})),sources:materialSearch(docs,query,5,courses),calendar:allDates.slice(0,20).map(date=>({date,open:open.filter(t=>t.date===date).length,minutes:open.filter(t=>t.date===date).reduce((n,t)=>n+(Number(t.minutes)||0),0)})),studyByDate,practice:{recent:freshAttempts,weakSources:Object.entries(wrongSources).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([source,wrong])=>({source,wrong}))},coverage:{courses:courseRows.length,tasks:selected.size,materials:Math.min(docs.length,40)},history:history.slice(-8)};
 }
 export function sanitizedContext(v){
  const o=v&&typeof v==='object'?v:{},s=o.summary||{},numericKeys=['courseCount','taskCount','pending','completed','overdue','dueToday','credits','documentCount','quizCount','flashcardCount','quizAttempts','quizCorrect','flashcardReviews','studyMinutesToday','studyMinutes7','studyMinutes30'];
- const summary=Object.fromEntries(numericKeys.map(k=>[k,num(s[k],0,10000000)??0]));summary.gpa=num(s.gpa,0,4);summary.sample=s.sample===true;
+ const summary=Object.fromEntries(numericKeys.map(k=>[k,k.startsWith('studyMinutes')?num(s[k],0,10000000):int(s[k],0,10000000)]));
+ for(const [part,total] of [['pending','taskCount'],['completed','taskCount'],['dueToday','pending'],['overdue','pending'],['quizCorrect','quizAttempts'],['studyMinutesToday','studyMinutes7'],['studyMinutes7','studyMinutes30']]){
+  if(summary[part]!==null&&summary[total]!==null&&summary[part]>summary[total])summary[part]=null;
+ }
+ summary.gpa=num(s.gpa,0,4);summary.gpaKnown=s.gpaKnown!==false&&Object.hasOwn(s,'gpa')&&(s.gpa===null||summary.gpa!==null);summary.sample=s.sample===true;
  const courses=uniqueRows(list(o.courses,40).map(c=>({id:id(c.id),name:text(c.name,100),code:text(c.code,16),credits:num(c.credits,1,30),grade:num(c.grade,0,4),taskCount:num(c.taskCount,0,1000),completed:num(c.completed,0,1000),materialCount:num(c.materialCount,0,1000),pendingMinutes:num(c.pendingMinutes,0,480000)}))).filter(c=>c.name);
  const courseId=v=>id(v); // Course records might be outside the bounded display; retain task associations.
  const tasks=uniqueRows(list(o.tasks,80).map(t=>({id:id(t.id),title:text(t.title,140),courseId:courseId(t.courseId),date:valDate(t.date),priority:priority(t.priority)||'medium',minutes:num(t.minutes,0,480)??0,done:t.done===true,completedAt:valDate(t.completedAt)}))).filter(t=>t.title);
@@ -121,8 +235,9 @@ export function sanitizedContext(v){
  const sources=list(o.sources,5).map(s=>({id:id(s.id),title:text(s.title,120),section:int(s.section,1,100000)??1,text:text(s.text,850)})).filter(s=>s.title&&s.text);
  const history=boundedHistory(o.history);
  const dates=(v,n)=>list(v,n).map(d=>({date:valDate(d.date),minutes:num(d.minutes,0,480000),...(d.open!==undefined?{open:int(d.open,0,1000)}:{})})).filter(d=>d.date);
- const attempts=list(o.practice?.recent,30).filter(a=>['quiz','flashcard'].includes(a.kind)).map(a=>({kind:a.kind,question:text(a.question,350),source:text(a.source,120),correct:a.correct===true,date:iso(a.date),selected:text(a.selected,180),answer:text(a.answer,180)}));
- return {today:valDate(o.today)||dateKey(),page:Object.hasOwn(PAGES,o.page)?o.page:'assistant',mode:['local','public','managed','byok'].includes(o.mode)?o.mode:'local',theme:o.theme==='dark'?'dark':'light',summary,courses,tasks,materials,sources,calendar:dates(o.calendar,20),studyByDate:dates(o.studyByDate,30),practice:{recent:attempts,weakSources:list(o.practice?.weakSources,10).map(x=>({source:text(x.source,120),wrong:int(x.wrong,0,5000)??0}))},coverage:{courses:courses.length,tasks:tasks.length,materials:materials.length},history};
+ const attempts=list(o.practice?.recent,30).filter(a=>['quiz','flashcard'].includes(a.kind)&&typeof a.correct==='boolean'&&iso(a.date)&&typeof a.question==='string'&&a.question.trim()&&typeof a.answer==='string'&&a.answer.trim()).map(a=>({kind:a.kind,question:text(a.question,350),source:text(a.source,120),correct:a.correct===true,date:iso(a.date),selected:text(a.selected,180),answer:text(a.answer,180)}));
+ const today=valDate(o.today)||dateKey(),studyEvidence=sanitizeStudyEvidence(o.studyEvidence,courses,materials,today);
+ return {today,...(studyEvidence?{studyEvidence}:{}),page:Object.hasOwn(PAGES,o.page)?o.page:'assistant',mode:['local','public','managed','byok'].includes(o.mode)?o.mode:'local',theme:o.theme==='dark'?'dark':'light',summary,courses,tasks,materials,sources,calendar:dates(o.calendar,20),studyByDate:dates(o.studyByDate,30),practice:{recent:attempts,weakSources:list(o.practice?.weakSources,10).map(x=>({source:text(x.source,120),wrong:int(x.wrong,0,5000)??0}))},coverage:{courses:courses.length,tasks:tasks.length,materials:materials.length},history};
 }
 export const GROUPS={
  task:['create_task','edit_task','set_task_status','remove_task','reschedule_day'],
@@ -242,8 +357,67 @@ export function analyzeIntent(prompt,history=[]){
  return read;
 }
 export function routeIntent(prompt,history=[]){const {kind,tools}=analyzeIntent(prompt,history);return {kind,tools};}
+// Narrow, fully specified academic calculations. The model may explain general
+// questions, but it cannot change the result of these explicit calculations.
+const BAYES_CHANGE=/^(?:neu )?(ty le nen|do nhay|(?:ty le )?duong tinh gia|do dac hieu) (?:doi |tang |giam )?(?:thanh |len |xuong |con )?(\d+(?:[.,]\d+)?)\s*% (?:thi sao|the nao)(?:,? giu cac so kia)?[?!. ]*$/;
+const bayesKey=t=>t==='ty le nen'?'base':t==='do nhay'?'sensitivity':'falsePositive';
+function bayesInputs(prompt){
+ const q=fold(prompt);
+ if(!/\bxac suat (?:mac )?benh (?:khi|neu|sau khi) (?:test |xet nghiem )?duong tinh\b/.test(q)||/[;\n]/.test(q)||(q.match(/\?/g)||[]).length>1)return null;
+ const matches=[...q.matchAll(/\b(ty le nen|do nhay|(?:ty le )?duong tinh gia|do dac hieu)\s*(?:la |=\s*)?(-?\d+(?:[.,]\d+)?)\s*%/g)];
+ if(matches.length!==3||(q.match(/%/g)||[]).length!==3)return null;
+ const rates={};
+ for(const [,label,raw] of matches){const key=bayesKey(label);if(Object.hasOwn(rates,key))return null;const n=Number(raw.replace(',','.'));rates[key]=label==='do dac hieu'?100-n:n;}
+ return rates;
+}
+function exactBayes(prompt,history){
+ const q=fold(prompt).trim(),change=q.match(BAYES_CHANGE);
+ let rates=bayesInputs(prompt);
+ if(change){
+  // Only contiguous user turns with explicit rates/updates, never assistant text.
+  const users=boundedHistory(history);const updates=[];let i=users.length-1;
+  if(users[i]?.role==='assistant')i--;
+  for(;i>=0;i-=2){
+   if(users[i]?.role!=='user')break;
+   const prior=fold(users[i].text).trim().match(BAYES_CHANGE);
+   if(prior){updates.unshift(prior);if(users[i-1]?.role!=='assistant')break;continue;}
+   rates=bayesInputs(users[i].text);break;
+  }
+  if(!rates)return null;
+  for(const [,label,raw] of [...updates,change]){
+   const n=Number(raw.replace(',','.'));rates[bayesKey(label)]=label==='do dac hieu'?100-n:n;
+  }
+ }
+ if(!rates)return null;
+ const {base,sensitivity,falsePositive}=rates;
+ if(![base,sensitivity,falsePositive].every(n=>Number.isFinite(n)&&n>=0&&n<=100))return 'Các tỷ lệ phải nằm trong khoảng 0–100%. Hãy kiểm tra lại dữ liệu.';
+ const p=base/100,s=sensitivity/100,f=falsePositive/100,yes=p*s,no=(1-p)*f,den=yes+no;
+ const pct=n=>Number(n.toFixed(8)).toString()+'%';
+ return 'Gọi A = mắc bệnh, B = xét nghiệm dương tính. Tỷ lệ nền '+pct(base)+', độ nhạy '+pct(sensitivity)+', tỷ lệ dương tính giả '+pct(falsePositive)+' (độ đặc hiệu '+pct(100-falsePositive)+').\nP(A ∩ B) = '+pct(yes*100)+'; P(B) = '+pct(yes*100)+' + '+pct(no*100)+' = '+pct(den*100)+'. '+(den===0?'P(A|B) không xác định vì P(B) = 0.':'Theo Bayes, P(A|B) = P(A ∩ B)/P(B) ≈ '+pct(yes/den*100)+'.');
+}
+function exactBinarySearch(prompt){
+ const q=fold(prompt);
+ if(!/\b(?:tim kiem nhi phan|binary search)\b/.test(q)||!/\b(?:bao nhieu|may) (?:lan|buoc)(?: so sanh| kiem tra)?\b/.test(q)||/[;\n]/.test(q)||(q.match(/\?/g)||[]).length>1)return null;
+ const arrays=[...q.matchAll(/\[\s*(-?\d+(?:\s*,\s*-?\d+)*)?\s*\]/g)],targets=[...q.matchAll(/\b(?:tim|target)\s*(?:gia tri |so |x\s*=\s*)?(-?\d+)\b/g)];
+ if(arrays.length!==1||targets.length!==1||!arrays[0][1])return null;
+ const arr=arrays[0][1].split(',').map(Number),target=Number(targets[0][1]);
+ if(arr.length>128||![...arr,target].every(Number.isSafeInteger))return null;
+ const ascending=arr.every((x,i)=>i===0||x>=arr[i-1]),descending=arr.every((x,i)=>i===0||x<=arr[i-1]);
+ if(!ascending&&!descending)return 'Mảng chưa được sắp xếp; không thể áp dụng tìm kiếm nhị phân chuẩn. Hãy sắp xếp trước.';
+ let lo=0,hi=arr.length-1,found=-1;const trace=[];
+ while(lo<=hi){const mid=lo+Math.floor((hi-lo)/2),v=arr[mid];trace.push('a['+mid+']='+v);if(v===target){found=mid;break;}if(ascending?v<target:v>target)lo=mid+1;else hi=mid-1;}
+ return 'Dùng chỉ số từ 0, đoạn đóng [lo, hi] và mid = floor((lo + hi)/2), mảng '+(ascending?'tăng dần':'giảm dần')+'. Các lần kiểm tra: '+trace.join(' → ')+'. Có '+trace.length+' lần so sánh với phần tử giữa; '+(found<0?'không tìm thấy '+target+'.':'tìm thấy '+target+' tại chỉ số '+found+' (không nhất thiết là lần xuất hiện đầu tiên).');
+}
+
 export function deterministicAnswer(prompt,c){
- const q=fold(prompt),vi=/[ăâđêôơưÀ-ỹ]/u.test(prompt)||/\b(toi|tao|minh|bao nhieu|bn|hnay|hom nay|diem|tin chi|ngay mai|hom qua|ngay kia|thi sao)\b/.test(q),s=c.summary;
+ const q=readShorthand(fold(prompt)).replace(/^(?:cho (?:toi|minh|tao|tui|t|mk) biet|giup (?:toi|minh|tao|tui|t|mk) tinh)\s+/,''),vi=/[ăâđêôơưÀ-ỹ]/u.test(prompt)||/\b(toi|tao|minh|bao nhieu|bn|hnay|nmai|hom nay|hien tai|diem|tin chi|ngay mai|hom qua|ngay kia|thi sao)\b/.test(q),s=c.summary;
+ const clauses=commandClauses(prompt);
+ if(clauses.length>1){
+  const answers=clauses.map(part=>deterministicAnswer(part,c));
+  return answers.every(Boolean)?answers.join('\n\n'):null;
+ }
+ const academic=routeIntent(prompt,c.history||[]).kind==='read'&&(exactBayes(prompt,c.history||[])||exactBinarySearch(prompt));
+ if(academic)return academic;
  // Unresolved references must not trigger fabricated evidence or a provider request.
  if(resolveTopic(prompt,c.history||[]).kind==='unresolved'&&routeIntent(prompt,c.history||[]).kind==='read')
   return vi?'Bạn muốn tôi giải thích chủ đề nào? Hãy nêu tên khái niệm hoặc tài liệu.':'Which topic should I explain? Please name the concept or material.';
@@ -260,22 +434,24 @@ export function deterministicAnswer(prompt,c){
   return vi?'Thời gian học đã ghi nhận ngày '+follow.date+': '+row.minutes+' phút.':'Recorded study time on '+follow.date+': '+row.minutes+' minutes.';
  }
  // Only answer exact fact queries locally; hypothetical and policy questions go to the model.
- if(!/\b(neu|gia su|muc tieu|du kien|tot nghiep|xep loai|if|target|predict|should|how|cach|the nao|can dat)\b/.test(q)&&/\bgpa\b/.test(q)&&/\b(bao nhieu|hien tai|current|what is|calculate|tinh|my|cua)\b/.test(q)&&!actionWords.test(q.replace(/\btao\b/g,''))){
+ if(/^(?:gpa (?:hien tai )?(?:cua (?:toi|tao|minh|tui|t|mk) )?(?:la )?(?:bao nhieu|bn)|gpa hien tai|(?:tinh|cho biet) gpa(?: hien tai)?(?: cua (?:toi|tao|minh))?|(?:what is |calculate )?(?:my |the )?(?:current (?:weighted )?)?gpa)[?.! ]*$/.test(q.trim())){
+   if(s.gpaKnown===false||s.gpa===undefined)return vi?'Chưa có dữ liệu GPA hợp lệ trong snapshot; cần kiểm tra lại dữ liệu môn học.':'The workspace snapshot has no valid GPA data; check course records.';
    return s.gpa===null?(vi?'Chưa có môn nào có điểm hợp lệ để tính GPA.':'There are no graded courses yet.'):(vi?'GPA hiện tại: ':'Current weighted GPA: ')+s.gpa.toFixed(2)+'/4.00. '+(vi?'Tính theo điểm × tín chỉ, không tính môn chưa có điểm.':'Calculated from grade × credits, excluding ungraded courses.');
  }
  const requested=queryDates(prompt,c.today);
  if(!requested.length&&unfilteredTaskCount(q.replace(/[?!.,;:]+$/,'').trim())&&!/\bare due\b/.test(q)){
   const pending=/\b(?:chua hoan thanh|unfinished|pending)\b/.test(q),count=pending?s.pending:s.taskCount;
+  if(!Number.isInteger(count))return null;
   return vi?'Bạn có '+count+(pending?' task chưa hoàn thành.':' task trong workspace.'):'You have '+count+(pending?' unfinished tasks.':' tasks in your workspace.');
  }
  if(requested.length===1&&unfilteredTaskCount(q.replace(/[?!.,;:]+$/,'').replace(DATE_WORDS,' ').replace(/\s+/g,' ').trim())){
-  if(requested[0]===c.today)return vi?'Hôm nay có '+s.dueToday+' task chưa hoàn thành đến hạn; '+s.overdue+' task quá hạn.':'There are '+s.dueToday+' unfinished tasks due today and '+s.overdue+' overdue tasks.';
+  if(requested[0]===c.today&&Number.isInteger(s.dueToday)&&Number.isInteger(s.overdue))return vi?'Hôm nay có '+s.dueToday+' task chưa hoàn thành đến hạn; '+s.overdue+' task quá hạn.':'There are '+s.dueToday+' unfinished tasks due today and '+s.overdue+' overdue tasks.';
   const row=c.calendar?.find(r=>r.date===requested[0]);
   if(Number.isInteger(row?.open))return vi?'Ngày '+requested[0]+' có '+row.open+' task chưa hoàn thành đến hạn.':'There are '+row.open+' unfinished tasks due on '+requested[0]+'.';
  }
- if(/\b(bao lau|bao nhieu (?:gio|phut)|how (?:long|many (?:hours|minutes)))\b/.test(q)&&/\b(hoc|study|studied)\b/.test(q)&&!/\b(nen|can|phai|should|will|plan|du kien)\b/.test(q)){
-  const mins=/\b(hom nay|today)\b/.test(q)?s.studyMinutesToday:/\b(7 ngay|tuan qua|last 7 days|last week)\b/.test(q)?s.studyMinutes7:/\b(30 ngay|thang qua|last 30 days)\b/.test(q)?s.studyMinutes30:null;
-  if(mins!==null)return vi?'Thời gian học đã ghi nhận: '+mins+' phút ('+(mins/60).toFixed(2)+' giờ).':'Recorded study time: '+mins+' minutes ('+(mins/60).toFixed(2)+' hours).';
+ if(/^(?:(?:hom nay|hnay|7 ngay(?: qua)?|tuan qua|30 ngay(?: qua)?|thang qua) )?(?:(?:toi|tao|minh|tui) )?(?:da )?hoc bao (?:lau|nhieu (?:gio|phut))(?: (?:hom nay|hnay|7 ngay(?: qua)?|tuan qua|30 ngay(?: qua)?|thang qua))?[?.! ]*$/.test(q.trim())||/^(?:how (?:long|many (?:hours|minutes)) (?:did i study|have i studied) (?:today|last 7 days|last week|last 30 days))[?.! ]*$/.test(q.trim())){
+  const mins=/\b(hom nay|hnay|today)\b/.test(q)?s.studyMinutesToday:/\b(7 ngay|tuan qua|last 7 days|last week)\b/.test(q)?s.studyMinutes7:/\b(30 ngay|thang qua|last 30 days)\b/.test(q)?s.studyMinutes30:null;
+  if(Number.isFinite(mins))return vi?'Thời gian học đã ghi nhận: '+mins+' phút ('+(mins/60).toFixed(2)+' giờ).':'Recorded study time: '+mins+' minutes ('+(mins/60).toFixed(2)+' hours).';
  }
  return null;
 }

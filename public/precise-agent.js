@@ -24,7 +24,7 @@ const duration=q=>{const m=q.match(/\b(\d+(?:[.,]\d+)?)\s*(phut|minutes?|mins?|g
 function taskProposal(prompt,ctx){
  const raw=prompt.normalize('NFC').trim(),q=fold(raw);
  if(raw.length!==q.length)return null;
- const prefix=q.match(/^(?:(?:hay|please|can you|could you|ban co the|giup (?:toi|tao|minh|tui|em|t|mk)|(?:toi|tao|minh|tui|em|t|mk) (?:muon|can)|cho (?:toi|tao|minh|tui|em|t|mk))\s+)*(?:tao|them|create|add|make)\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em|t|mk)\s+)?(?:(?:1|mot|a|new|moi)\s+)*(?:tasks?|cong viec|nhiem vu|bai tap|viec|cv|bt|nv)\b(?:\s+(?:moi|ten|co ten|called|named|la))?\s*[:–-]?\s*/);
+ const prefix=q.match(/^(?:(?:hay|please|can you|could you|ban co the|giup (?:toi|tao|minh|tui|em|t|mk|m)|(?:toi|tao|minh|tui|em|t|mk|m) (?:muon|can)|cho (?:toi|tao|minh|tui|em|t|mk|m))\s+)*(?:tao|them|create|add|make)\s+(?:(?:cho|giup)\s+(?:toi|tao|minh|tui|em|t|mk|m)\s+)?(?:(?:1|mot|a|new|moi)\s+)*(?:tasks?|cong viec|nhiem vu|bai tap|viec|cv|bt|nv)\b(?:\s+(?:moi|ten|co ten|called|named|la))?\s*[:–-]?\s*/);
  if(!prefix)return null;
  const rest=raw.slice(prefix[0].length).trim(),r=fold(rest);
  const quoted=rest.match(/^["“]([^"”]+)["”]/u);
@@ -40,7 +40,7 @@ function taskProposal(prompt,ctx){
  const pr=meta.match(/\b(?:uu tien|priority)\s*[:=]?\s*(cao|trung binh|thap|high|medium|low)\b/);
  if(/\b(?:uu tien|priority)\b/.test(meta)&&!pr)return null;
  const priority=pr?({cao:'high','trung binh':'medium',thap:'low'}[pr[1]]||pr[1]):'medium';
- const datePattern=/(?:ngay mai|ng mai|nmai|hom nay|hnay|ngay kia|hom qua|toi mai|han mai|tomorrow|today|day after tomorrow|\d{4}-\d{2}-\d{2}|mai(?=\s*(?:[,.;]|$|\d+\s*(?:p|phut|h|gio)|uu tien)))/;
+ const datePattern=/(?:ngay mai|ng mai|nmai|n mai|hom nay|hnay|h nay|ngay kia|hom qua|toi mai|han mai|tomorrow|today|day after tomorrow|\d{4}-\d{2}-\d{2}|mai(?=\s*(?:[,.;]|$|\d+\s*(?:p|phut|h|gio)|uu tien)))/;
  const metadata=meta.search(new RegExp('\\b(?:(?:vao |han |due |deadline |den )?'+datePattern.source+'|(?:trong |hoc |study )?\\d+(?:[.,]\\d+)?\\s*(?:phut|minutes?|mins?|gio|hours?|hrs?|p|h)|uu tien|priority)\\b'));
  const title=(quoted?quoted[1]:rest.slice(0,metadata<0?rest.length:metadata)).trim().replace(/[;,.:–-]+$/,'').trim();
  if(!title||title.length>140)return null;

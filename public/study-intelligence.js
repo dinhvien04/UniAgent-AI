@@ -820,3 +820,33 @@ export function createExamPlan(state,options={}){
  const basePlan=enrichPlan({...opts,reviewMinutesPerItem:null,studyGoal:null},tasks,logs,reviews,profile,data,parsed);
  return examFrom(state,opts,options.examGoal,topics,reviews,parsed,basePlan);
 }
+
+// Compact, aggregate-only projection for a connected assistant request. No
+// question text, answer, review key, source excerpt, or persistent identifiers
+// other than the already exposed course/material IDs are included.
+export function projectStudyEvidence(state,{today,timeZone='UTC',courseId=null,examOptions=null}={}){
+ const report=analyzeStudyTopics(state,{today,timeZone,windowDays:30});
+ const metric=m=>({observations:m.observations,failedObservations:m.failedObservations,activeDays:m.activeDays,distinctItems:m.distinctItems});
+ const measures=r=>({quiz:metric(r.quiz.current),flashcards:metric(r.flashcards.current),
+  coverage:{currentItems:r.coverage.currentItems,practicedCurrentItems:r.coverage.practicedCurrentItems,dueCurrentItems:r.coverage.dueCurrentItems}});
+ const order=(a,b)=>Number(b.courseId===courseId)-Number(a.courseId===courseId)||
+  b.quiz.current.failedObservations-a.quiz.current.failedObservations||cmp(a.materialId||a.courseId,b.materialId||b.courseId);
+ const courses=report.courses.slice().sort(order).slice(0,8).map(r=>({courseId:r.courseId,...measures(r)}));
+ const topics=report.topics.slice().sort(order).slice(0,12).map(r=>({materialId:r.materialId,courseId:r.courseId,...measures(r)}));
+ let exam=null;
+ if(examOptions){
+  const p=createExamPlan(state,{...examOptions,today,timeZone});
+  exam={courseId:p.goal.courseId,deadline:p.goal.deadline,dailyMinutes:examOptions.availability?.defaultMinutes??null,
+   reviewMinutesPerItem:p.forecast.reviewMinutesPerItem,risk:p.forecast.risk,confidence:p.forecast.confidence,
+   targetItems:p.progress.targetItems,recordedCleanItems:p.progress.recordedCleanItems,
+   remainingItems:p.progress.remainingItems,knownSpareMinutes:p.forecast.knownSpareMinutes,
+   plannedDistinctItems:p.forecast.plannedDistinctItems,additionalMinutesAtLeast:p.forecast.additionalMinutesAtLeast,
+   unknownAvailabilityDays:p.forecast.unknownAvailabilityDates.length,
+   reasons:p.forecast.reasons.map(r=>r.code),
+   priorities:[...groupedBy(p.candidates.filter(r=>!r.recordedCleanReview),r=>r.materialId)].slice(0,12).map(([materialId,items])=>({materialId,pendingItems:items.length,reason:items[0].reason,plannedItems:p.topicProgress.find(t=>t.materialId===materialId)?.plannedItems??0})),
+   days:p.days.map(d=>({date:d.date,capacityMinutes:d.capacityMinutes,taskMinutes:d.taskAllocatedMinutes,reviewMinutes:d.allocatedMinutes}))};
+ }
+ return {version:1,from:report.from,to:report.to,courses,topics,exam,
+  coverage:{courses:report.courses.length,topics:report.topics.length,invalidAttempts:report.diagnostics.invalidAttempts,
+   unlinkedAttempts:report.diagnostics.unlinkedAttempts,unlinkedCurrentItems:report.diagnostics.unlinkedCurrentItems,truncated:report.diagnostics.truncated.length>0}};
+}
