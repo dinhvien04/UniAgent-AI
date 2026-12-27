@@ -294,7 +294,7 @@ try{
     await p.locator('#f-examCourse').selectOption('c3');await p.locator('#f-examDeadline').fill(originalDeadline);await p.locator('#exam-form button').click();assert.equal(await p.locator('.exam-metrics strong').first().textContent(),'0 / —');assert.match(await p.locator('.exam-results .forecast-head .tag').textContent(),drawer?/Chưa có mục luyện tập/:/No exact current practice items/);
     await p.locator('#f-examCourse').selectOption('c1');await p.locator('#exam-form button').click();
     assert.equal(await p.locator('.exam-metrics strong').first().textContent(),'0 / 8');assert.equal(await p.locator('.exam-metrics strong').nth(1).textContent(),'8');
-    assert.ok(await p.locator('.exam-results progress').count());await p.locator('.exam-topics summary').click();assert.match(await p.locator('.exam-topics').textContent(),/Blockchain fundamentals/);
+    assert.ok(await p.locator('.exam-results progress').count());assert.equal(await p.locator('.exam-results progress').evaluate(el=>getComputedStyle(el).backgroundColor!==getComputedStyle(el.parentElement).backgroundColor),true,'empty goal track must remain visible');await p.locator('.exam-topics summary').click();assert.match(await p.locator('.exam-topics').textContent(),/Blockchain fundamentals/);
     await p.locator('#f-examItems').fill('12');await p.locator('#exam-form button').click();assert.equal(await p.locator('.exam-metrics strong').first().textContent(),'0 / 12');assert.match(await p.locator('.exam-results .forecast-head .tag').textContent(),drawer?/Mục tiêu vượt/:/Target exceeds/);
     await p.locator('#f-examItems').fill('');await p.locator('#exam-form button').click();assert.equal(await p.locator('.exam-metrics strong').first().textContent(),'0 / 8');
     await p.locator('.exam-sessions summary').click();assert.equal(await p.locator('.exam-sessions .adaptive-session').count(),8);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);await screenshot(p,name+'-demo-exam');
@@ -432,7 +432,7 @@ try{
     assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1')),snapshot);
     await p.locator('#theme').click();
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-    await screenshot(p,device+'-private-document');
+    await p.locator('.private-results').scrollIntoViewIfNeeded();await screenshot(p,device+'-private-document');
     // Only the explicit material form persists the reviewed excerpt, not the binary or remaining preview.
     await click(p,'save-private-excerpt');assert.match(await p.locator('#f-text').inputValue(),/Tìm kiếm nhị phân/);
     await submit(p);assert.equal(await p.locator('.document-row').count(),count+1);

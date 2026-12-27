@@ -308,7 +308,7 @@ function examPlanPanel(){
 }
 function examResults(e){
  const p=e.progress,f=e.forecast,next=e.actions.find(a=>a.code==='review-next-exam-item'),suggestions=e.practiceSuggestions;
- return '<div class="exam-results"><div class="forecast-head"><h3>'+esc(courseName(e.goal.courseId))+' · '+esc(fmtDate(e.goal.deadline))+'</h3><span class="tag '+(f.risk==='achieved-recorded'?'low':f.risk==='opportunities-fit'?'medium':'high')+'">'+esc(tr(examRisks[f.risk]||'Not enough evidence'))+'</span></div>'+
+ return '<div class="exam-results"><div class="forecast-head"><h3>'+esc(courseName(e.goal.courseId))+' <span class="exam-deadline">· '+esc(fmtDate(e.goal.deadline))+'</span></h3><span class="tag '+(f.risk==='achieved-recorded'?'low':f.risk==='opportunities-fit'?'medium':'high')+'">'+esc(tr(examRisks[f.risk]||'Not enough evidence'))+'</span></div>'+
  '<div class="exam-metrics"><div><small>'+esc(tr('Clean reviewed items'))+'</small><strong>'+esc(p.recordedCleanItems)+' / '+esc(p.targetItems??'—')+'</strong></div><div><small>'+esc(tr('Review opportunities planned'))+'</small><strong>'+esc(f.plannedDistinctItems)+'</strong><small>'+esc(unit(f.plannedMinutes,'min'))+'</small></div><div><small>'+esc(tr('Remaining distinct items'))+'</small><strong>'+esc(p.remainingItems??'—')+'</strong></div></div>'+
  (p.targetItems!==null?'<progress class="goal-track" value="'+Math.min(p.targetItems,p.recordedCleanItems)+'" max="'+p.targetItems+'" aria-label="'+esc(tr('Recorded exam item progress'))+'"></progress>':'')+
  '<p class="muted">'+esc(tr('Only a recorded error-free latest item-day in the goal period counts. Planned opportunities are not successful reviews or exam scores.'))+'</p>'+
