@@ -128,3 +128,71 @@ test('GET exposes nonsecret accounting revision with existing caps intact',async
  const j=await r.json();assert.equal(j.public.quotaAccounting,'mandatory-chat-v2');assert.equal(j.public.dailyCallBudget,24);assert.equal(j.public.minuteCallBudget,8);
  assert.doesNotMatch(JSON.stringify(j),/synthetic-provider-token|synthetic-code/);
 });
+
+test('structured Cloudflare edge 1015 identifies rate limit, not daily neurons; respects header and body delay',async()=>{
+ const f=await classifyProviderError(errorResponse({cloudflare_error:true,status:429,error_code:1015,retry_after:30,detail:'private',ray_id:'secret-ray'},'45'),now);
+ assert.equal(f.body.code,'AI_PROVIDER_RATE_LIMIT');assert.equal(f.body.providerCode,1015);assert.equal(f.retryAfter,45);
+ assert.doesNotMatch(JSON.stringify(f),/private|secret-ray/);
+ const bodyOnly=await classifyProviderError(errorResponse({cloudflare_error:true,status:429,error_code:1015,retry_after:30}),now);
+ assert.equal(bodyOnly.retryAfter,30);
+ const ambiguous=await classifyProviderError(errorResponse({error_code:1015,retry_after:30}),now);
+ assert.equal(ambiguous.body.code,'AI_PROVIDER_LIMIT_UNKNOWN');
+});
+test('documented exhausted REST rate window is evidence; unknown or malformed headers are not',async()=>{
+ const withHeader=(header,body={},retry='8')=>Response.json(body,{status:429,headers:{Ratelimit:header,'Retry-After':retry}});
+ const f=await classifyProviderError(withHeader('"burst";r=2;t=5, "default";r=0;t=42'),now);
+ assert.equal(f.body.code,'AI_PROVIDER_RATE_LIMIT');assert.equal(f.retryAfter,42);assert.doesNotMatch(JSON.stringify(f),/burst|default/);
+ for(const header of ['"default";r=1;t=42','r=0;t=60','"invalid";r=0;t=-1','x'.repeat(1025)]){
+  const invalid=await classifyProviderError(withHeader(header),now);
+  assert.equal(invalid.body.code,'AI_PROVIDER_LIMIT_UNKNOWN');assert.equal(invalid.retryAfter,8);
+ }
+ const daily=await classifyProviderError(withHeader('"default";r=0;t=22',{errors:[{code:3036}]}),now);
+ assert.equal(daily.body.code,'AI_PROVIDER_DAILY_LIMIT');
+});
+test('real public chat propagates JSON Accept, then short-circuits repeated provider 429 before quota',async()=>{
+ let calls=0,stores=0;
+ const provider=async(url,opt)=>{calls++;assert.ok(!isEmbedding(url));assert.equal(new Headers(opt.headers).get('Accept'),'application/json');return errorResponse({cloudflare_error:true,status:429,error_code:1015,retry_after:30})};
+ const quota=async()=>{stores++;return okay()};
+ for(const prompt of ['Tạo công việc Demo revision ngày mai 30 phút ưu tiên cao','GPA hiện tại của tôi là bao nhiêu?','Giải thích binary search']){
+  const r=await handle(request(prompt),env,provider,quota);
+  assert.equal(r.status,429);const delay=Number(r.headers.get('Retry-After'));assert.ok(delay>0&&delay<=30);
+  const out=await r.json();assert.equal(out.code,'AI_PROVIDER_RATE_LIMIT');assert.equal(out.providerCode,1015);assert.equal(out.actions,undefined);
+ }
+ assert.equal(calls,1);assert.equal(stores,1);
+});
+test('temporary embedding backoff skips optional quota only; subsequent real chat still runs',async()=>{
+ const calls=[],reservations=[];
+ const provider=async(url,opt)=>{
+  assert.equal(new Headers(opt.headers).get('Accept'),'application/json');
+  calls.push(isEmbedding(url)?'embedding':'chat');
+  return isEmbedding(url)?errorResponse({errors:[{code:3040}]},'45'):response('Actual chat fixture');
+ };
+ const quota=async(_,opt)=>{reservations.push(units(opt));return okay()};
+ for(const prompt of ['Giải thích binary search','Giải thích linear search']){
+  const r=await handle(request(prompt),env,provider,quota);
+  assert.equal(r.status,200);const out=await r.json();assert.equal(out.mode,'ai');assert.equal(out.retrieval.strategy,'lexical-fallback');
+ }
+ assert.deepEqual(calls,['embedding','chat','chat']);assert.deepEqual(reservations,[1,1,1]);
+});
+test('confirmed daily embedding denial blocks next public turn across models before quota',async()=>{
+ let calls=0,stores=0;
+ const provider=async(url)=>{calls++;assert.ok(isEmbedding(url));return errorResponse({error:{code:3036}})};
+ const quota=async()=>{stores++;return okay()};
+ const first=await handle(request('Giải thích binary search'),env,provider,quota);
+ assert.equal(first.status,429);
+ const next=await handle(request('Tạo công việc Demo revision ngày mai 30 phút ưu tiên cao'),{...env,CF_AI_MODEL:'@cf/meta/other-test-model'},provider,quota);
+ assert.equal(next.status,429);assert.equal((await next.json()).code,'AI_PROVIDER_DAILY_LIMIT');
+ assert.equal(calls,1);assert.equal(stores,2);
+});
+test('exact public task ACK has no user prompt or proposal details; actual proposal remains authoritative',async()=>{
+ const prompt='Tạo công việc Demo revision ngày mai 30 phút ưu tiên cao';
+ let calls=0;
+ const r=await handle(request(prompt),env,async(url,opt)=>{
+  calls++;assert.ok(!isEmbedding(url));const b=JSON.parse(opt.body);
+  assert.deepEqual(JSON.parse(b.messages[1].content),{verifiedResult:true});
+  assert.equal(b.tools,undefined);assert.doesNotMatch(opt.body,/Demo revision|ngày mai/);
+  return response('ACK');
+ },okay);
+ assert.equal(r.status,200);const out=await r.json();assert.equal(out.inference,true);assert.equal(calls,1);
+ assert.equal(out.actions.length,1);assert.equal(out.actions[0].title,'Demo revision');assert.equal(out.actions[0].minutes,30);assert.equal(out.actions[0].priority,'high');
+});

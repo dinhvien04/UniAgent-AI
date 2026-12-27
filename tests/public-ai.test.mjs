@@ -133,7 +133,7 @@ test('public exact title-only material rename keeps comma-delimited patch in one
  const q='Sửa tài liệu Blockchain fundamentals (sample), đổi tiêu đề thành Blockchain recap.';
  let calls=0;
  const r=await handle(req(q),env,async(url,opts)=>{
-  calls++;assert.ok(url.includes('/ai/v1/chat/completions'));const b=JSON.parse(opts.body);assert.equal(b.tools,undefined);assert.match(b.messages[1].content,/Blockchain recap/);return message('Acknowledged.');
+  calls++;assert.ok(url.includes('/ai/v1/chat/completions'));const b=JSON.parse(opts.body);assert.equal(b.tools,undefined);assert.deepEqual(JSON.parse(b.messages[1].content),{verifiedResult:true});assert.doesNotMatch(opts.body,/Blockchain recap/);return message('Acknowledged.');
  },ok);
  const result=await r.json();
  assert.equal(r.status,200);assert.equal(calls,1);assert.equal(result.inference,true);
