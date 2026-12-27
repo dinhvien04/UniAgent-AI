@@ -37,6 +37,11 @@ export function commandClauses(prompt){
   const next=normalizeCommand(raw.slice(end));
   if(!imperative.test(next)&&!(readRequest.test(next)&&(/[;\n]/.test(m[0])||explicitQuestion.test(next))))continue;
   const part=raw.slice(from,m.index).trim();if(!part)continue;
+  // A comma-delimited title patch is part of the same explicitly named
+  // material edit, not a second targetless action. Other verbs/targets and
+  // strong separators still split independently.
+  if(/^,/.test(m[0])&&/^(?:sua|edit|update)\s+(?:the\s+)?(?:tai lieu|ghi chu|material|note)\b/.test(normalizeCommand(part))&&
+   /^(?:doi|sua|cap nhat|change|rename|update)\s+(?:tieu de|ten|title|name)\s+(?:thanh|to)\s+/.test(next))continue;
   parts.push(part);from=end;
  }
  parts.push(raw.slice(from).trim());

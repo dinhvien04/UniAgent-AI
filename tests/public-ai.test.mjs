@@ -128,3 +128,20 @@ test('public assistant supports hybrid retrieval with cached genuine embedding f
  },ok);
  assert.equal(r.status,200);const j=await r.json();assert.equal(j.retrieval.strategy,'hybrid');assert.equal(j.retrieval.dimensions,1024);assert.equal(j.mode,'ai');assert.equal(embedded,1);assert.equal(answered,1);assert.equal(j.actions.length,0);
 });
+
+test('public exact title-only material rename keeps comma-delimited patch in one proposal',async()=>{
+ const q='Sửa tài liệu Blockchain fundamentals (sample), đổi tiêu đề thành Blockchain recap.';
+ let calls=0;
+ const r=await handle(req(q),env,async(url,opts)=>{
+  calls++;assert.ok(url.includes('/ai/v1/chat/completions'));const b=JSON.parse(opts.body);assert.equal(b.tools,undefined);assert.match(b.messages[1].content,/Blockchain recap/);return message('Acknowledged.');
+ },ok);
+ const result=await r.json();
+ assert.equal(r.status,200);assert.equal(calls,1);assert.equal(result.inference,true);
+ assert.deepEqual(result.actions,[{name:'edit_material',materialId:'d1',title:'Blockchain recap'}]);
+ const before=JSON.stringify(state);const proposal=prepareAction(result.actions[0],state,day);
+ assert.equal(JSON.stringify(state),before);
+ assert.throws(()=>applyWorkspaceAction(proposal.action,state,'not-approved',day));
+ const after=applyWorkspaceAction(proposal.action,state,proposal.signature,day).state;
+ assert.equal(after.docs.find(d=>d.id==='d1').title,'Blockchain recap');
+ assert.equal(after.docs.find(d=>d.id==='d1').text,state.docs.find(d=>d.id==='d1').text);
+});

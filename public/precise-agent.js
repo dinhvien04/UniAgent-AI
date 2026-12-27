@@ -89,6 +89,19 @@ function exactDurationEdit(prompt,ctx){
  return validateAction('edit_task',{taskId:matches[0].id,minutes:Number(m[2].replace(',','.'))},ctx);
 }
 
+// Exact, title-only edit; neither infer an ambiguous document ID nor let the
+// model rewrite the user-supplied title. A separate command remains separate.
+function exactMaterialRename(prompt,ctx){
+ const m=prompt.trim().match(/^(?:hãy\s+|hay\s+|please\s+)?(?:sửa|sua|edit|update)\s+(?:the\s+)?(?:tài liệu|tai lieu|ghi chú|ghi chu|material|note)\s+(.+?)\s*,?\s+(?:đổi|doi|sửa|sua|cập nhật|cap nhat|change|rename|update)\s+(?:tiêu đề|tieu de|tên|ten|title|name)\s+(?:thành|thanh|to)\s+(.+?)\s*$/iu);
+ if(!m)return null;
+ const unquote=v=>v.trim().replace(/^(?:“([^”]+)”|"([^"]+)")$/u,(_,a,b)=>a??b);
+ const target=unquote(m[1]),rawTitle=m[2].trim();
+ const title=unquote(rawTitle.replace(/[.]$/u,''));
+ if(!title||title.length>120||/[,;\n]/.test(title)&&!/^[“"]/.test(rawTitle))return null;
+ const matches=ctx.materials.filter(d=>fold(d.title)===fold(target));
+ return matches.length===1?validateAction('edit_material',{materialId:matches[0].id,title},ctx):null;
+}
+
 export function preciseProposal(prompt,ctx,route){
  const q=fold(prompt),tools=route.tools;
  if(tools.includes('generate_from_material')&&tools.length<=3){
@@ -104,6 +117,7 @@ export function preciseProposal(prompt,ctx,route){
  let a=null;
  if(name==='create_task')return taskProposal(prompt,ctx);
  if(name==='add_material')return literalMaterial(prompt,ctx);
+ if(name==='edit_material')return exactMaterialRename(prompt,ctx);
  if(name==='remove_task')return exactRemoveTask(prompt,ctx);
  if(name==='edit_task'){const exact=exactDurationEdit(prompt,ctx);if(exact)return exact;}
  if(name==='create_course'){

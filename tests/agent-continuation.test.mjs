@@ -102,11 +102,20 @@ test('wrong but schema-valid named task IDs are rejected for edit/status/delete'
 test('named material and course targets cannot be swapped; correctly scoped proposal remains valid',async()=>{
  for(const [q,name,wrong,right] of [
   ['Xóa môn Information Systems nếu phù hợp','remove_course',{courseId:'c1'},{courseId:'c2'}],
-  ['Sửa tài liệu Blockchain fundamentals (sample), đổi tiêu đề thành Blockchain recap.','edit_material',{materialId:'d2',title:'Blockchain recap'},{materialId:'d1',title:'Blockchain recap'}]
+  ['Đổi tiêu đề tài liệu Blockchain fundamentals (sample) thành Blockchain recap.','edit_material',{materialId:'d2',title:'Blockchain recap'},{materialId:'d1',title:'Blockchain recap'}]
  ]){
   const rejected=await api(q,async()=>reply('Done',[[name,wrong]]));assert.deepEqual(rejected.data.actions,[]);
   const accepted=await api(q,async()=>reply('Review',[[name,right]]));assert.equal(accepted.data.actions.length,1);
  }
+});
+
+test('exact explicit material title patch never relies on a guessed target from the model',async()=>{
+ const q='Sửa tài liệu Blockchain fundamentals (sample), đổi tiêu đề thành Blockchain recap.';
+ const {data}=await api(q,noProvider);
+ assert.deepEqual(data.actions,[{name:'edit_material',materialId:'d1',title:'Blockchain recap'}]);
+ const c=snapshot(q);c.materials.push({...c.materials.find(d=>d.id==='d1'),id:'duplicate'});
+ const ambiguous=await api(q,async()=>reply('Done',[['edit_material',{materialId:'d1',title:'Blockchain recap'}]]),[],c);
+ assert.deepEqual(ambiguous.data.actions,[]);
 });
 
 test('ambiguous or unidentified destructive targets do not accept a guessed ID',async()=>{
