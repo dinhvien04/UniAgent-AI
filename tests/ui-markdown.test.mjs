@@ -32,3 +32,11 @@ test('hostile HTML, links, images, fences and action-like text cannot become act
 test('localized demo and state labels are not missing',()=>{
  for(const label of ['Partial response','Waiting for AI response…','Restore question','Copy code','Next: {step}','Daily study capacity','Review schedule','Learning pulse','Set your available study time','Your answer','Incorrect'])assert.notEqual(translate('vi',label),label);
 });
+
+// Spaced asterisks in ordinary equations are multiplication, not emphasis.
+test('academic equations keep literal multiplication operators',()=>{
+ const formula='P(D) = 0,9 * 0,01 + 0,05 * 0,99';
+ const html=renderAssistantMarkdown(formula+'\n\n**Bayes** and *conditional probability*.');
+ assert.ok(html.includes(formula));
+ assert.match(html,/<strong>Bayes<\/strong> and <em>conditional probability<\/em>/);
+});

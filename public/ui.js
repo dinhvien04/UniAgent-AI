@@ -78,7 +78,7 @@ function inlineMarkdown(text,targets,depth=0) {
  if(depth>2)return escapeText(text);
  // Ordered alternatives keep literal code and Markdown links inert. Nested
  // emphasis is intentionally bounded; unsupported syntax stays visible.
- const pattern=/`([^`\n]+)`|\[([^\]\n]+)\]\(([^\s\n)]+)\)|\[([KW]\d+)\]|\*\*([^*\n]+)\*\*|__([^_\n]+)__|(?<![\w*])\*([^*\n]+)\*(?!\*)|(?<![\w_])_([^_\n]+)_(?![\w_])/gi;
+ const pattern=/`([^`\n]+)`|\[([^\]\n]+)\]\(([^\s\n)]+)\)|\[([KW]\d+)\]|\*\*(?!\s)([^*\n]+?)(?<!\s)\*\*|__(?!\s)([^_\n]+?)(?<!\s)__|(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)|(?<![\w_])_(?!\s)([^_\n]+?)(?<!\s)_(?![\w_])/gi;
  let out='',from=0;
  for(const match of text.matchAll(pattern)){
   out+=escapeText(text.slice(from,match.index));from=match.index+match[0].length;
