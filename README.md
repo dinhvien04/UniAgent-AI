@@ -55,12 +55,13 @@ The hosted Assistant, including Guided Demo, defaults to **Public AI**, real Wor
 |---|---|
 | `CF_ACCOUNT_ID`, `CF_AI_TOKEN` | Existing least-privilege Workers AI credentials |
 | `CF_AI_MODEL` | Optional configured model ID |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Shared atomic quota store; `KV_REST_API_URL` / `KV_REST_API_TOKEN` aliases supported |
+| `UNIAGENT_QUOTA_WORKER_URL`, `UNIAGENT_QUOTA_WORKER_TOKEN` | Dedicated Cloudflare Worker backed by SQLite Durable Objects; both required if selected |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Alternative shared atomic quota store; `KV_REST_API_URL` / `KV_REST_API_TOKEN` aliases supported |
 | `UNIAGENT_ACCESS_CODE` | Optional advanced Managed workspace access code |
 | `UNIAGENT_PUBLIC_AI` | Set to `0` to disable only public inference |
 | `UNIAGENT_PUBLIC_IP_MINUTE_CALLS`, `UNIAGENT_PUBLIC_IP_DAILY_CALLS`, `UNIAGENT_PUBLIC_DAILY_CALLS` | Default reservation budgets 8/minute per IP bucket, 24/day per IP bucket, 240/day globally |
 
-The Tech Lead configures/verifies the shared Redis store and provider in the existing project. Public AI fails closed if any required configuration or the quota service is unavailable; a process-local counter alone is not a production quota. The Redis operation reserves up to two provider operations per simple turn or six per mixed-action turn, before inference, without refunds on ambiguous failures. The server uses Vercel's ingress IP identity (IPv6 /64), HMAC-pseudonymized, and stores only counters. The limits bound provider invocation volume, not a precise currency amount or the rest of the Cloudflare account's traffic; monitor provider consumption and hosting traffic separately.
+The Tech Lead configures/verifies a shared quota backend and provider in the existing project. Public AI fails closed if any required configuration or the quota service is unavailable; a process-local counter alone is not a production quota. The atomic operation reserves up to two provider operations per simple turn or six per mixed-action turn, before inference, without refunds on ambiguous failures. The server uses Vercel's ingress IP identity (IPv6 /64), HMAC-pseudonymized, and stores only counters. The limits bound provider invocation volume, not a precise currency amount or the rest of the Cloudflare account's traffic; monitor provider consumption and hosting traffic separately.
 
 Advanced **Managed workspace AI** requires its access code. Optional **Use my Workers AI token** (BYOK) uses a user's own least-privilege token held in page-session memory only. Keep credentials in server-side authorized configuration; never commit or disclose tokens/codes. No secret quota or provider configuration values are sent to the public browser.
 
