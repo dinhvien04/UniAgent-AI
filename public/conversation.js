@@ -52,7 +52,7 @@ export function priorClarification(history){
  // The immediately preceding assistant must actually ask for missing details.
  const assistant=history[i],user=history[i-1];
  const ask=/\b(?:khi nao|ngay nao|bao nhieu|may phut|ten gi|mon nao|task nao|viec nao|tai lieu nao|cho biet|can them|which (?:task|course|date|material|title|name|day)|when|how many|how long|what (?:date|name|course|title|task|time|priority)|please specify|need more)\b/;
- if(user?.role!=='user'||assistant?.role!=='assistant'||!ask.test(foldText(assistant.text)))return null;
+ if(user?.role!=='user'||assistant?.role!=='assistant'||!ask.test(foldText(assistant.text.slice(0,1000))))return null;
  return user;
 }
 
@@ -62,7 +62,14 @@ const normalized=value=>fold(value).replace(/[?!.,;:]+$/,'').trim().replace(/\s+
 const TOPIC_FOLLOWUP=/^(?:(?:hay |giup toi |please )?(?:cho (?:toi |minh )?)?vi du(?: (?:thuc te|cu the|khac|nua))?|(?:giai thich|noi)(?: ro| ky| them| chi tiet)(?: hon| nua)?|tom tat lai|cai do|(?:no|cai do|dieu do) (?:hoat dong|la gi|co nghia gi)(?: nhu the nao| the nao)?|(?:please )?(?:give (?:me )?(?:an? (?:practical |concrete )?|another )example|another example|(?:an? )?example(?: please)?|explain (?:further|more|in more detail)|tell me more|how does (?:it|that) work|summarize (?:it|that)))$/;
 const NON_TOPIC=/^(?:hi|hello|hey|xin chao|chao|alo|thanks|thank you|cam on|ok|oke|yes|no|vang|duoc|do it|go ahead|lam di|tiep tuc)$/;
 const ACTION_OR_META=/^(?:(?:please|can you|could you|would you|i want you to|toi muon|ban hay|hay|giup (?:toi|tao|minh))\s+)*(?:tao|them|lap|doi|sua|xoa|bo|huy|luu|ghi|mo|bat|tat|xuat|dich|tom tat|create|add|edit|update|delete|remove|save|log|open|switch|export|generate|translate|summarize|do not|don't|never|dung|khong)\b/;
-export function isTopicFollowup(prompt){return TOPIC_FOLLOWUP.test(normalized(prompt))||referential.test(foldText(prompt).trim());}
+// Explicit references to a prior worked example, only when phrased as a question.
+const EXAMPLE_REFERENCE=/\b(?:mang do|mang nay|vi du do|vi du tren|du lieu do|bai toan do|gia tri do|that array|previous example|that example|those values)\b/;
+const EXAMPLE_QUESTION=/\b(?:bao nhieu|may lan|may buoc|the nao|nhu the nao|tai sao|vi sao|how many|how long|what if|why|how)\b/;
+export function isTopicFollowup(prompt){
+ const q=normalized(prompt);
+ return TOPIC_FOLLOWUP.test(q)||referential.test(foldText(prompt).trim())||
+  (EXAMPLE_REFERENCE.test(q)&&EXAMPLE_QUESTION.test(q)&&!imperative.test(normalizeCommand(prompt)));
+}
 const DATE='day after tomorrow|hom nay|hnay|ngay mai|ng mai|nmai|hom sau|ngay kia|hom kia|hom qua|today|tomorrow|yesterday|\\d{4}-\\d{2}-\\d{2}';
 const DATE_FOLLOWUP=new RegExp('^(?:con |the |va |and |what about |how about )?(?:the )?('+DATE+')(?: thi sao| the nao| nua)?$');
 export function dateFollowup(prompt){return normalized(prompt).match(DATE_FOLLOWUP)?.[1]??null;}
@@ -78,7 +85,11 @@ export function boundedHistory(history){
    // An invalid message is a boundary, not an invitation to splice distant turns together.
    rows=[];continue;
   }
-  rows.push({role:row.role,text:row.text.trim().slice(0,1000)});
+  const text=row.text.trim();
+  // Retain the data in recent worked examples, often after a long explanation.
+  // User messages retain the old authorization-bound cap; assistant text is data only.
+  const compact=row.role==='assistant'&&text.length>3200?text.slice(0,1400)+'\n[…truncated…]\n'+text.slice(-1780):text.slice(0,row.role==='assistant'?3200:1000);
+  rows.push({role:row.role,text:compact});
  }
  return rows;
 }

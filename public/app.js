@@ -1,7 +1,7 @@
 import {translate,readLanguage,writeLanguage,languageLocale} from './i18n.js';
 import {icon,metricIcons,studyWindow,reviewEvidence,validStudyGoal} from './ui.js';
 import {KNOWLEDGE,REFERENCES,CATEGORIES,searchKnowledge,knowledgeSources,knowledgeFallback} from './knowledge.js';
-import {referenceQuery} from './conversation.js';
+import {referenceQuery,boundedHistory} from './conversation.js';
 import {preciseProposals} from './precise-agent.js';
 import {workspaceContext,materialSearch,prepareAction,applyWorkspaceAction,recordPractice,deterministicAnswer,workspaceAnswer,routeIntent,analyzeIntent} from './workspace-agent.js';
 import {COLORS,newId,dateKey,addDays,daysBetween,validDate,fmtDate as coreFmtDate,dueLabel as coreDueLabel,clean,makeTask,initialState,sampleState,weightedGPA,makePlan,retrieve,makeFlashcards,makeQuiz,completeTask,validateImport} from './core.js';
@@ -321,7 +321,7 @@ function localReply(prompt,sources,ctx){
  return tr('Local mode can search your materials, list tasks and calculate GPA from saved records. Use the workspace pages to make changes, or enable Workers AI for natural-language actions.');
 }
 function chatHistory(){
- return chat.slice(-8).map(m=>({role:m.role,text:(m.text+(m.actions?.length?'\nProposals: '+m.actions.map(a=>actionLabel(a)+' — '+a.detail.slice(0,350)+' ['+(a.applied?'approved':a.dismissed?'dismissed':'pending approval')+']').join('; '):'')).slice(0,1000)}));
+ return boundedHistory(chat.slice(-8).map(m=>({role:m.role,text:(m.text+(m.actions?.length?'\nProposals: '+m.actions.map(a=>actionLabel(a)+' — '+a.detail.slice(0,350)+' ['+(a.applied?'approved':a.dismissed?'dismissed':'pending approval')+']').join('; '):''))})));
 }
 async function sendChat(prompt){
  if(busy||typeof prompt!=='string'||!prompt.trim())return;

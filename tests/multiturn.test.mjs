@@ -169,3 +169,24 @@ test('integrated date parser keeps informal Vietnamese abbreviations',()=>{
  assert.deepEqual(queryDates('hnay và ng mai',today),[today,'2026-12-26']);
  assert.deepEqual(queryDates('day after tomorrow',today),['2026-12-27']);
 });
+
+test('public follow-up retains worked example after 1000 characters, never authorizes tools',async()=>{
+ const q='neu mang do tao can tim 14 thi phai so sanh may lan vay?';
+ const first='Giải thích thuật toán tìm kiếm nhị phân bằng tiếng Việt, cho ví dụ mảng 7 phần tử.';
+ const example='Giải thích '.repeat(125)+' Mảng: [2, 4, 6, 8, 10, 12, 14]';
+ const history=[{role:'user',text:first},{role:'assistant',text:example}];
+ const ctx=context(q,history);
+ assert.equal(semanticQuery(q,history),first+'\n'+q);
+ assert.deepEqual(routeIntent(q,history).tools,[]);
+ assert.ok(ctx.history.at(-1).text.includes('[2, 4, 6, 8, 10, 12, 14]'));
+ const response=await handle(request(q,ctx),{},async(url,opt)=>{
+  if(url.includes('/ai/run/'))return new Response(null,{status:503});
+  const payload=JSON.parse(opt.body);
+  assert.equal(payload.tools,undefined);
+  assert.ok(payload.messages.some(m=>m.role==='assistant'&&m.content.includes('[2, 4, 6, 8, 10, 12, 14]')));
+  assert.match(payload.messages[0].content,/preserve the exact array/);
+  return Response.json({choices:[{message:{content:'3 lần: 8, 12, 14.'},finish_reason:'stop'}]});
+ });
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).reply,'3 lần: 8, 12, 14.');
+});
