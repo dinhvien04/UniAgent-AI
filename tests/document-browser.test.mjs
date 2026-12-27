@@ -105,6 +105,12 @@ test('real Chromium browser under production CSP: PDF and DOCX local import, ret
   assert.equal(d.search.rows[0].location.paragraph,1);assert.equal(d.study.untrusted,true);
   const p=await run(pdf(['Binary search halves the search space.','','Integral is another topic.'],true),'lesson.pdf');
   assert.ok(p.document,JSON.stringify(p));assert.deepEqual(p.document.chunks.map(c=>c.location.page),[1,3]);assert.match(p.document.chunks[0].text,/Binary search/);
+  const sectionDoc=await run(zip(body('<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Algorithms</w:t></w:r></w:p>'+para('Tìm kiếm nhị phân chia đôi phạm vi.'))),'sections.docx');
+  assert.equal(sectionDoc.document?.chunks[1]?.location.section?.title,'Algorithms');
+  assert.equal(sectionDoc.search.rows[0].source.location.section.paragraph,1);
+  const sectionPdf=await run(pdf(['Chapter 1 Binary search','Binary search halves the search space.']),'sections.pdf');
+  assert.equal(sectionPdf.document?.chunks[1]?.location.section?.page,1);
+  assert.equal(sectionPdf.document?.chunks[1]?.location.page,2);
   const viPdf=await run(unicodePdf('Tìm kiếm nhị phân chia đôi phạm vi.'),'vi.pdf');
   assert.match(viPdf.document?.chunks[0]?.text||'',/Tìm kiếm nhị phân chia đôi phạm vi/,JSON.stringify(viPdf));
   for(const [bytes,name,code] of [[Buffer.from('bad'),'bad.pdf','INVALID_DOCUMENT'],[pdf(['x']),'spoof.docx','INVALID_DOCUMENT'],[Buffer.from('%PDF-bogus'),'broken.pdf','INVALID_DOCUMENT'],[pdf(['']),'scan.pdf','NO_EXTRACTABLE_TEXT'],[pdf(Array(101).fill('x')),'large.pdf','DOCUMENT_LIMIT'],[zip(body(para('x')),[['../evil','x']]),'traversal.docx','UNSAFE_DOCUMENT'],[zip('<!DOCTYPE x [<!ENTITY y SYSTEM "https://example.invalid/private">]>'+body(para('&y;'))),'xxe.docx','UNSAFE_DOCUMENT'],[zip(body('<w:p>')),'broken.docx','INVALID_DOCUMENT'],[zip(body(para('a'.repeat(2_000_000)))),'bomb.docx','DOCUMENT_LIMIT']]){

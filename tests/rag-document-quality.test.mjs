@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chunkDocument,retrieveDocumentChunks,documentStudyEvidence} from '../public/knowledge-documents.js';
+import {auditKnowledgeQuality,findDuplicateDocuments} from '../public/knowledge-quality.js';
+import {KNOWLEDGE,REFERENCES} from '../public/knowledge.js';
+import {CANDIDATE_KNOWLEDGE,CANDIDATE_REFERENCES} from '../public/knowledge-candidate.js';
+import {EXPANSION_KNOWLEDGE,EXPANSION_REFERENCES} from '../public/knowledge-expansion.js';
+import {EXPANSION_V5_KNOWLEDGE,EXPANSION_V5_REFERENCES} from '../public/knowledge-expansion-v5.js';
+const make=(kind,blocks,id='a'.repeat(64))=>chunkDocument({id,name:'lecture.'+kind,kind,blocks});
+test('PDF explicit section boundaries, page offsets and inherited heading; no fake page numbers',()=>{
+ const text='Chapter 1 Algorithms\nBinary search halves an ordered search interval.\nChapter 2 Calculus\nIntegration computes an accumulated area.';
+ const d=make('pdf',[{location:{page:3},text},{location:{page:5},text:'Integration by parts uses a product derivative.'}]);
+ assert.equal(d.chunks.length,3);
+ for(const c of d.chunks.slice(0,2))assert.equal(c.text,text.slice(c.location.start,c.location.end));
+ assert.equal(d.chunks[1].location.section.title,'Chapter 2 Calculus');
+ assert.equal(d.chunks[2].location.section.page,3);assert.equal(d.chunks[2].location.page,5);
+ const r=retrieveDocumentChunks(d,'binary search; integration');
+ assert.equal(r.coverage,'supported');assert.equal(r.rows[0].location.section.title,'Chapter 1 Algorithms');
+ assert.equal(retrieveDocumentChunks(d,'binary search; photosynthesis').coverage,'partial');
+ assert.equal(documentStudyEvidence(d,{query:'binary search; photosynthesis'}).coverage,'partial');
+});
+test('heading is not evidence alone, duplicates suppressed and old contract kept',()=>{
+ const d=make('docx',[{location:{paragraph:1},heading:true,text:'Binary search'},{location:{paragraph:2},text:'Sorted arrays allow efficient lookup.'},{location:{paragraph:3},text:'Sorted arrays allow efficient lookup.'}]);
+ assert.equal(d.chunks[1].location.section.paragraph,1);
+ const r=retrieveDocumentChunks(d,'sorted arrays');assert.equal(r.rows.length,1);
+ assert.equal(retrieveDocumentChunks(d,'binary search').rows.length,1);
+ const old=make('docx',[{location:{paragraph:1},text:'Vietnamese and English source material.'}]);
+ assert.equal(old.chunks[0].location.section,undefined);
+ const forged=structuredClone(d);forged.chunks[1].location.section.paragraph=9;
+ assert.throws(()=>retrieveDocumentChunks(forged,'sorted arrays'),/INVALID/);
+});
+test('actual public and staged corpus source integrity; duplicate and conflict flags do not resolve truth',()=>{
+ const actual=auditKnowledgeQuality([...KNOWLEDGE,...CANDIDATE_KNOWLEDGE,...EXPANSION_KNOWLEDGE,...EXPANSION_V5_KNOWLEDGE],{...REFERENCES,...CANDIDATE_REFERENCES,...EXPANSION_REFERENCES,...EXPANSION_V5_REFERENCES});
+ assert.deepEqual(actual.invalidSources,[]);assert.deepEqual(actual.duplicates,[]);
+ const prefix='The official specification for the example model states that the dense representation has a dimension of ';
+ const notes=[{id:'a',text:prefix+'1024 dimensions.',reference:'ok'},{id:'b',text:prefix+'768 dimensions.',reference:'bad'},{id:'c',text:prefix+'1024 dimensions.',reference:'ok'}];
+ const claim=(noteId,value,scope='model version A')=>({noteId,subject:'example model',predicate:'dimension',scope,unit:'dimensions',value,quote:prefix+value+' dimensions.'});
+ const r=auditKnowledgeQuality(notes,{ok:{name:'Spec',url:'https://example.org/spec'},bad:{name:'Unsafe',url:'javascript:alert(1)'}},{claims:[claim('a','1024'),claim('b','768')]});
+ assert.deepEqual(r.invalidSources,['b']);assert.ok(r.duplicates.some(x=>x.kind==='exact-text'));assert.equal(r.conflicts.length,1);
+ assert.equal(auditKnowledgeQuality(notes,{}, {claims:[claim('a','1024'),claim('b','768','model version B')]}).conflicts.length,0);
+ assert.throws(()=>auditKnowledgeQuality(notes,{}, {claims:[claim('a','999')]}),/INVALID_QUALITY_CLAIM/);
+ const long='This example specifies an independent reference for the algorithm and gives several conditions under which the method applies to sorted data and compares the resulting values without treating any measured score as a calibrated probability.';
+ const near=auditKnowledgeQuality([{id:'x',text:long+' Value 10.',reference:'ok'},{id:'y',text:long+' Value 11.',reference:'ok'}],{ok:{name:'Reference',url:'https://example.org'}});
+ assert.equal(near.duplicates[0].kind,'near-text-review');
+});
+test('local duplicate file and extracted text signals without collapsing different text or accents',()=>{
+ const a=make('docx',[{location:{paragraph:1},text:'Độ đo chất lượng nguồn.'}]);
+ const b=make('pdf',[{location:{page:1},text:'Độ đo chất lượng nguồn.'}],'b'.repeat(64));
+ const c=make('pdf',[{location:{page:1},text:'Do do chat luong nguon.'}],'c'.repeat(64));
+ assert.deepEqual(findDuplicateDocuments([a,b,c,a]),[{kind:'same-extracted-text-review',indices:[0,1]},{kind:'same-file',indices:[0,3]}]);
+});

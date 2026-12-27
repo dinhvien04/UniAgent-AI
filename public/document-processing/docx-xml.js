@@ -45,7 +45,15 @@ export function parseDocxXml({types,main}){
    if(++paragraph>LIMITS.blocks)fail('DOCUMENT_LIMIT');
    const value=text(el);total+=value.length;
    if(total>LIMITS.characters)fail('DOCUMENT_LIMIT');
-   if(value)blocks.push({location:{paragraph},text:value});
+   if(value){
+    // Explicit standard Heading1..9 paragraph style or outline level.
+    // Custom styles are not resolved; no external relationships opened.
+    const props=[...el.children].find(c=>c.namespaceURI===W&&c.localName==='pPr');
+    const style=[...(props?.children||[])].find(c=>c.namespaceURI===W&&c.localName==='pStyle')?.getAttributeNS(W,'val');
+    const outline=[...(props?.children||[])].find(c=>c.namespaceURI===W&&c.localName==='outlineLvl')?.getAttributeNS(W,'val');
+    const heading=value.length<=160&&!/[\x00-\x1f\x7f]/u.test(value)&&(/^Heading[1-9]$/i.test(style||'')||/^[0-8]$/.test(outline||''));
+    blocks.push({location:{paragraph},text:value,...(heading?{heading:true}:{})});
+   }
   }else if(allowed.has(el.localName))for(const child of el.children)visit(child);
  }
  visit(bodies[0]);return blocks;
