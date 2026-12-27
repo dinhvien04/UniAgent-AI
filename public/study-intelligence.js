@@ -1,7 +1,7 @@
 // Local-first learning intelligence. Pure read-only computations over workspace v1.
 // No provider, clock, random IDs, storage mutation or inferred personal records.
 // See docs/WORKLOG-AI.md for the UI contract and the meaning of every estimate.
-export const STUDY_INTELLIGENCE_VERSION=1;
+export const STUDY_INTELLIGENCE_VERSION=2;
 const DAY=86400000, MAX_ROWS=1000, MAX_HORIZON=90;
 const INTERVALS=[1,3,7,14,30,60,90];
 const PRIORITY={low:1,medium:2,high:3};
@@ -88,6 +88,7 @@ function identity(kind,item){
  // Exact NFC text, kind and source; never fuzzy-match unrelated cards or conflate quiz with recall.
  return {key:JSON.stringify([kind,source,question,answer]),question,answer,source};
 }
+const historyBoundary=item=>[['question',350],['answer',180],['source',120]].some(([k,max])=>typeof item?.[k]==='string'&&item[k].trim().length>=max);
 function parseAttempts(state,today,timeZone){
  const formatter=dayFormatter(timeZone),attempts=[];let invalid=0;
  for(const [index,a] of recentRows(state.practiceHistory).entries()){
@@ -96,7 +97,7 @@ function parseAttempts(state,today,timeZone){
   if(!time||time.date>today||!item||!['quiz','flashcard'].includes(a.kind)||typeof a.correct!=='boolean'){
    invalid++;continue;
   }
-  attempts.push({...item,...time,kind:a.kind,correct:a.correct,index});
+  attempts.push({...item,...time,kind:a.kind,correct:a.correct,index,identityBoundary:historyBoundary(a),sourceBoundary:typeof a.source==='string'&&a.source.trim().length>=120});
  }
  // Sort timestamps within a calendar day; old date-only records retain relative import order.
  attempts.sort((a,b)=>cmp(a.date,b.date)||a.ms-b.ms||a.index-b.index);
@@ -116,16 +117,27 @@ function countAttempts(attempts){
  const total=attempts.length,correct=attempts.filter(a=>a.correct).length;
  return {attempts:total,correct,incorrect:total-correct,accuracy:ratio(correct,total)};
 }
-function sourceCourseMap(state){
- const docs=new Map(),courses=new Set(rows(state.courses).map(c=>storedId(c?.id)).filter(Boolean));
- for(const d of rows(state.docs)){
-  const title=str(d?.title,120);
-  if(!title||d.title.trim().length>120)continue;
-  const matches=docs.get(title)||[];
-  matches.push(storedId(d.courseId));docs.set(title,matches);
+function sourceLinks(state){
+ // A truncated collection, duplicate ID/title or history-length boundary
+ // cannot establish a unique subject/material relationship.
+ if((state.docs?.length||0)>MAX_ROWS||(state.courses?.length||0)>MAX_ROWS)return new Map();
+ const docs=new Map(),courses=new Map(),materialIds=new Map();
+ for(const c of rows(state.courses)){
+  const id=storedId(c?.id);if(id)courses.set(id,(courses.get(id)||0)+1);
  }
- return new Map([...docs].flatMap(([title,ids])=>ids.length===1&&courses.has(ids[0])?[[title,ids[0]]]:[]));
+ for(const d of rows(state.docs)){
+  const id=storedId(d?.id),title=str(d?.title,120);
+  if(id)materialIds.set(id,(materialIds.get(id)||0)+1);
+  if(!title)continue;
+  const matches=docs.get(title)||[];
+  matches.push({materialId:id,courseId:storedId(d.courseId),boundary:d.title.trim().length>=120});docs.set(title,matches);
+ }
+ return new Map([...docs].flatMap(([title,matches])=>{
+  const m=matches[0];
+  return matches.length===1&&!m.boundary&&materialIds.get(m.materialId)===1?[[title,{materialId:m.materialId,courseId:courses.get(m.courseId)===1?m.courseId:null}]]:[];
+ }));
 }
+function sourceCourseMap(state){return new Map([...sourceLinks(state)].map(([source,link])=>[source,link.courseId]));}
 function weaknessesFrom(state,attempts,today,windowDays){
  const from=shift(today,1-windowDays),recent=attempts.filter(a=>a.date>=from);
  const evidence=dailyEvidence(recent),bySource=new Map(),links=sourceCourseMap(state);
@@ -152,49 +164,128 @@ export function analyzeWeaknesses(state,{today,timeZone='UTC',windowDays=30}={})
  const parsed=parseAttempts(state,today,timeZone);
  return {version:STUDY_INTELLIGENCE_VERSION,sample:data.sample,...weaknessesFrom(state,parsed.attempts,today,windowDays),invalidAttempts:parsed.invalid,truncated:data.truncated};
 }
+// Confidence is an evidence threshold, not an exam prediction or a probability
+// of mastery. Quiz observations and self-ratings are never pooled here.
+function evidenceMetrics(attempts,minItems){
+ const all=dailyEvidence(attempts),observations=all.length,failed=all.filter(e=>e.failed).length;
+ const activeDays=new Set(all.map(e=>e.date)).size,distinctItems=new Set(all.map(e=>e.key)).size;
+ const errorRate=ratio(failed,observations);
+ const sufficient=activeDays>=3&&distinctItems>=minItems&&observations>=3;
+ const signal=!sufficient?'insufficient-evidence':errorRate>=.4?'needs-relearning':failed?'mixed-evidence':'consistent-success';
+ return {...countAttempts(attempts),observations,failedObservations:failed,activeDays,distinctItems,errorRate,signal};
+}
+function learningProfileFrom(state,attempts,reviews,today,windowDays){
+ const from=shift(today,1-windowDays),recent=attempts.filter(a=>a.date>=from),links=sourceLinks(state);
+ const bySource=new Map(),byCourse=new Map(),byItem=new Map(),current=new Map(reviews.items.map(i=>[i.key,i]));
+ for(const a of recent)if(a.sourceBoundary)links.delete(a.source);
+ const group=(map,key,value)=>{const list=map.get(key)||[];list.push(value);map.set(key,list);};
+ for(const a of recent){
+  group(bySource,a.source,a);group(byItem,a.key,a);
+  const courseId=links.get(a.source)?.courseId;
+  if(courseId)group(byCourse,courseId,a);
+ }
+ const measures=group=>({
+  quiz:evidenceMetrics(group.filter(a=>a.kind==='quiz'),2),
+  flashcards:evidenceMetrics(group.filter(a=>a.kind==='flashcard'),2)
+ });
+ const sourceRows=[...bySource].map(([source,group])=>({source,materialId:links.get(source)?.materialId||null,
+  courseId:links.get(source)?.courseId||null,...measures(group)})).sort((a,b)=>cmp(a.source,b.source));
+ const idCounts=new Map();
+ for(const c of rows(state.courses)){const id=storedId(c?.id);if(id)idCounts.set(id,(idCounts.get(id)||0)+1);}
+ const courseRows=rows(state.courses).flatMap(c=>{
+  const courseId=storedId(c?.id),name=str(c?.name,100),grade=numeric(c?.grade);
+  if(!courseId||!name||idCounts.get(courseId)!==1)return [];
+  return [{courseId,name,recordedGrade:grade!==null&&grade>=0&&grade<=4?grade:null,
+   ...measures(byCourse.get(courseId)||[])}];
+ }).sort((a,b)=>cmp(a.courseId,b.courseId));
+ const itemRows=[...byItem].map(([key,group])=>{
+  const a=group[0],active=current.get(key),metric=evidenceMetrics(group,1),identityBoundary=group.some(x=>x.identityBoundary);
+  if(identityBoundary||active?.identityQuality==='duplicate-history-text')metric.signal='insufficient-evidence';
+  // The review key is local-only. A historical item can suggest revisiting an
+  // exactly matched material, but is never presented as an available card.
+  return {key,kind:a.kind,source:a.source,question:a.question,materialId:links.get(a.source)?.materialId||null,
+   courseId:links.get(a.source)?.courseId||null,identityQuality:identityBoundary?'truncated-unmatched':active?.identityQuality||'history-text-only',
+   item:!identityBoundary&&active?.identityQuality==='exact-history-text'&&!((state[a.kind==='quiz'?'quiz':'flashcards']?.length||0)>MAX_ROWS)?{kind:active.kind,index:active.index,itemId:active.itemId,key}:null,
+   lastReviewed:group.at(-1).date,lastCorrect:group.at(-1).correct,evidence:metric};
+ }).sort((a,b)=>b.evidence.failedObservations-a.evidence.failedObservations||cmp(a.key,b.key));
+ const strengths=[],weaknesses=[];
+ for(const [scope,items] of [['course',courseRows],['source',sourceRows]]){
+  for(const row of items.filter(row=>scope!=='source'||row.source))for(const [kind,metric] of [['quiz',row.quiz],['flashcard',row.flashcards]]){
+   const evidence={scope,kind,courseId:row.courseId,...(scope==='source'?{source:row.source,materialId:row.materialId}:{}),...metric};
+   if(metric.signal==='consistent-success')strengths.push(evidence);
+   else if(metric.signal==='needs-relearning')weaknesses.push(evidence);
+  }
+ }
+ for(const row of itemRows){
+  const entry={scope:'item',kind:row.kind,key:row.key,source:row.source,courseId:row.courseId,materialId:row.materialId,...row.evidence};
+  if(row.evidence.signal==='consistent-success')strengths.push(entry);
+  else if(row.evidence.signal==='needs-relearning')weaknesses.push(entry);
+ }
+ return {from,to:today,windowDays,courses:courseRows,sources:sourceRows,items:itemRows,strengths,weaknesses};
+}
+export function analyzeLearningProfile(state,{today,timeZone='UTC',windowDays=30}={}){
+ requireToday(today);const data=countState(state);
+ if(!Number.isInteger(windowDays)||windowDays<1||windowDays>90)throw RangeError('windowDays must be 1–90');
+ const parsed=parseAttempts(state,today,timeZone),reviews=reviewsFrom(state,parsed.attempts,today,['flashcard','quiz']);
+ return {version:STUDY_INTELLIGENCE_VERSION,sample:data.sample,...learningProfileFrom(state,parsed.attempts,reviews,today,windowDays),
+  invalidAttempts:parsed.invalid,truncated:data.truncated};
+}
 function replayReview(evidence){
  let dueDate=null,streak=0,stage=-1,intervalDays=0,lapses=0,lastReviewed=null,lastCorrect=null;
- for(const e of evidence){
+ let intervalReason='new-item',recentFailedDays=0;
+ for(const [index,e] of evidence.entries()){
+  recentFailedDays=evidence.slice(Math.max(0,index-4),index+1).filter(x=>x.failed).length;
   lastReviewed=e.date;lastCorrect=e.lastCorrect;
   if(e.failed){
    // A failed day resets the interval. Same-day successful relearning may make
    // tomorrow the next review, but can never accelerate the interval.
    lapses++;streak=0;stage=-1;intervalDays=e.lastCorrect?1:0;
-   dueDate=shift(e.date,intervalDays);continue;
+   dueDate=shift(e.date,intervalDays);intervalReason=e.lastCorrect?'same-day-relearning':'failed-review';continue;
   }
   // Early reviews are useful but cannot artificially advance the schedule.
   if(dueDate!==null&&e.date<dueDate)continue;
-  streak++;stage=Math.min(streak-1,INTERVALS.length-1);intervalDays=INTERVALS[stage];
+  streak++;stage=Math.min(streak-1,INTERVALS.length-1);
+  const next=INTERVALS[stage];
+  // Repeated errors in the last five observed days keep intervals short;
+  // avoid jumping several steps after the error window rolls out.
+  const cap=recentFailedDays>=2?3:90;
+  const recoveryCap=lapses&&intervalDays>0?Math.max(3,intervalDays*2+1):90;
+  intervalDays=Math.min(next,cap,recoveryCap);
+  intervalReason=intervalDays<next?'repeat-lapse-cap':'spaced-success';
   dueDate=shift(e.date,intervalDays);
  }
- return {dueDate,intervalDays,successfulSpacedReviews:streak,spacingLevel:stage+1,lapses,lastReviewed,lastCorrect};
+ return {dueDate,intervalDays,successfulSpacedReviews:streak,spacingLevel:stage+1,lapses,lastReviewed,lastCorrect,intervalReason,recentFailedDays};
 }
 function reviewsFrom(state,attempts,today,kinds){
  const byKey=new Map();
- for(const e of dailyEvidence(attempts)){
+ for(const e of dailyEvidence(attempts.filter(a=>!a.identityBoundary))){
   const group=byKey.get(e.key)||[];group.push(e);byKey.set(e.key,group);
  }
- const items=[],seen=new Set();let invalidItems=0,duplicateItems=0,truncatedItems=0;
+ const items=[],seen=new Map();let invalidItems=0,duplicateItems=0,truncatedItems=0;
  for(const kind of kinds){
   for(const [index,item] of rows(kind==='quiz'?state.quiz:state.flashcards).entries()){
    const id=identity(kind,item);
    if(!id){invalidItems++;continue;}
    // History records truncate fields. Do not falsely attach truncated previous
    // answers to a longer current item; request a stable ID in future integrations.
-   const tooLong=[['question',350],['answer',180],['source',120]].some(([k,max])=>typeof item[k]==='string'&&item[k].trim().length>max);
+   const tooLong=historyBoundary(item);
    if(tooLong){truncatedItems++;id.key=JSON.stringify([kind,'truncated-unmatched',index,storedId(item.id)]);}
-   if(seen.has(id.key)){duplicateItems++;continue;}
-   seen.add(id.key);
+   if(seen.has(id.key)){duplicateItems++;seen.get(id.key).identityQuality='duplicate-history-text';continue;}
    const history=tooLong?[]:byKey.get(id.key)||[];
    const r=replayReview(history),dueDate=r.dueDate||today;
    const status=!r.lastReviewed?'new':dueDate<today?'overdue':dueDate===today?'due':'scheduled';
-   items.push({...id,kind,itemId:storedId(item.id)||null,index,...r,dueDate,status,
+   const entry={...id,kind,itemId:storedId(item.id)||null,index,...r,dueDate,status,
     identityQuality:tooLong?'truncated-unmatched':'exact-history-text',
-    overdueDays:Math.max(0,distance(dueDate,today)),observedDays:history.length});
+    overdueDays:Math.max(0,distance(dueDate,today)),observedDays:history.length,
+    reviewPriority:r.lastCorrect===false?'relearn':r.recentFailedDays>=2?'reinforce':!r.lastReviewed?'new':'routine'};
+   seen.set(id.key,entry);items.push(entry);
   }
  }
  const statusOrder={overdue:0,due:1,new:2,scheduled:3};
- items.sort((a,b)=>statusOrder[a.status]-statusOrder[b.status]||cmp(a.dueDate,b.dueDate)||b.lapses-a.lapses||cmp(a.key,b.key));
+ const urgency={relearn:0,reinforce:1,routine:2,new:3};
+ items.sort((a,b)=>Number(a.status==='scheduled')-Number(b.status==='scheduled')||
+  (a.status!=='scheduled'&&b.status!=='scheduled'?urgency[a.reviewPriority]-urgency[b.reviewPriority]:0)||
+  statusOrder[a.status]-statusOrder[b.status]||cmp(a.dueDate,b.dueDate)||b.lapses-a.lapses||cmp(a.key,b.key));
  return {items,due:items.filter(r=>r.status!=='scheduled'),counts:{
   total:items.length,new:items.filter(r=>r.status==='new').length,
   due:items.filter(r=>r.status==='due').length,overdue:items.filter(r=>r.status==='overdue').length,
@@ -218,7 +309,14 @@ function budgetMap(v,label){
  for(const [k,n] of Object.entries(v)){if(!day(k))throw TypeError(label+' has an invalid date');if(n===undefined||label==='reservedByDate'&&n===null)throw TypeError(label+' has an invalid value');checkedBudget(n,label);}
  return v;
 }
-function planOptions({today,horizonDays=14,availability={},difficultyByTask={},reviewMinutesPerItem=null,timeZone='UTC'}={}){
+function checkedGoal(goal){
+ if(goal===null||goal===undefined)return null;
+ if(typeof goal!=='object'||Array.isArray(goal)||!day(goal.startDate)||!day(goal.deadline)||
+  goal.startDate>goal.deadline||distance(goal.startDate,goal.deadline)>=90||
+  !Number.isInteger(goal.minutes)||goal.minutes<1||goal.minutes>90*1440)throw RangeError('studyGoal must have startDate, deadline (max 90 days) and positive whole minutes');
+ return {startDate:goal.startDate,deadline:goal.deadline,minutes:goal.minutes};
+}
+function planOptions({today,horizonDays=14,availability={},difficultyByTask={},reviewMinutesPerItem=null,timeZone='UTC',studyGoal=null}={}){
  requireToday(today);
  if(!Number.isInteger(horizonDays)||horizonDays<1||horizonDays>MAX_HORIZON)throw RangeError('horizonDays must be 1–90');
  if(!availability||typeof availability!=='object'||Array.isArray(availability))throw TypeError('availability must be an object');
@@ -227,13 +325,15 @@ function planOptions({today,horizonDays=14,availability={},difficultyByTask={},r
  if(reviewMinutesPerItem!==null&&(!Number.isInteger(reviewMinutesPerItem)||reviewMinutesPerItem<1||reviewMinutesPerItem>60))throw RangeError('reviewMinutesPerItem must be 1–60 or null');
  const defaultMinutes=checkedBudget(availability.defaultMinutes,'defaultMinutes');
  const byDate=budgetMap(availability.byDate,'byDate'),reservedByDate=budgetMap(availability.reservedByDate,'reservedByDate');
- return {today,horizonDays,defaultMinutes,byDate,reservedByDate,difficultyByTask,reviewMinutesPerItem,timeZone};
+ return {today,horizonDays,defaultMinutes,byDate,reservedByDate,difficultyByTask,reviewMinutesPerItem,timeZone,studyGoal:checkedGoal(studyGoal)};
 }
 const priorityRank=j=>PRIORITY[j.priority];
 const difficultyRank=j=>DIFFICULTY[j.difficulty]||DIFFICULTY.medium;
-const deadlineOrder=(a,b)=>cmp(a.deadline,b.deadline)||priorityRank(b)-priorityRank(a)||difficultyRank(b)-difficultyRank(a)||cmp(a.id,b.id);
-const spareOrder=(a,b)=>priorityRank(b)-priorityRank(a)||Number(b.deadline!==null)-Number(a.deadline!==null)||difficultyRank(b)-difficultyRank(a)||cmp(a.deadline||'9999-12-31',b.deadline||'9999-12-31')||cmp(a.id,b.id);
-function planFrom(options,parsedTasks,logs,reviews){
+const learningRank=j=>j.learningSignal==='needs-relearning'?2:j.learningSignal==='mixed-evidence'?1:0;
+const learningOrder=(a,b)=>learningRank(b)-learningRank(a);
+const deadlineOrder=(a,b)=>cmp(a.deadline,b.deadline)||priorityRank(b)-priorityRank(a)||learningOrder(a,b)||difficultyRank(b)-difficultyRank(a)||cmp(a.id,b.id);
+const spareOrder=(a,b)=>priorityRank(b)-priorityRank(a)||Number(b.deadline!==null)-Number(a.deadline!==null)||learningOrder(a,b)||difficultyRank(b)-difficultyRank(a)||cmp(a.deadline||'9999-12-31',b.deadline||'9999-12-31')||cmp(a.id,b.id);
+function planFrom(options,parsedTasks,logs,reviews,profile){
  const {today,horizonDays,defaultMinutes,byDate,reservedByDate,difficultyByTask,reviewMinutesPerItem}=options;
  const days=Array.from({length:horizonDays},(_,i)=>{
   const date=shift(today,i),available=Object.hasOwn(byDate,date)?byDate[date]:defaultMinutes;
@@ -243,11 +343,20 @@ function planFrom(options,parsedTasks,logs,reviews){
  });
  const last=days.at(-1).date,dayIndex=new Map(days.map((d,i)=>[d.date,i]));
  const prefix=[0],unknown=[0];for(const d of days){prefix.push(prefix.at(-1)+(d.capacityMinutes??0));unknown.push(unknown.at(-1)+Number(d.capacityMinutes===null));}
- const jobs=parsedTasks.tasks.filter(t=>!t.done).map(t=>({...t,difficulty:own(difficultyByTask,t.id)||t.difficulty,remainingMinutes:t.effortMinutes,scheduledMinutes:0,lastScheduledDate:null}));
+ const learning=new Map(profile.courses.map(c=>[c.courseId,c.quiz]));
+ const jobs=parsedTasks.tasks.filter(t=>!t.done).map(t=>{
+  const evidence=learning.get(t.courseId),difficulty=own(difficultyByTask,t.id)||t.difficulty;
+  return {...t,difficulty,learningSignal:evidence?.signal||'insufficient-evidence',
+   learningEvidence:evidence?{kind:'quiz',observations:evidence.observations,failedObservations:evidence.failedObservations,activeDays:evidence.activeDays,distinctItems:evidence.distinctItems}:null,
+   focusMinutes:evidence?.signal==='needs-relearning'?Math.min(25,CHUNK[difficulty]):CHUNK[difficulty],
+   remainingMinutes:t.effortMinutes,scheduledMinutes:0,lastScheduledDate:null};
+ });
  const known=jobs.filter(j=>j.effortMinutes!==null);
  const fixed=known.filter(j=>j.deadline&&j.deadline>=today&&j.deadline<=last).sort(deadlineOrder);
  // Review estimates are explicitly provided, never manufactured from history.
- const pendingReviews=reviewMinutesPerItem===null?[]:reviews.items.filter(r=>r.dueDate<=last);
+ const reviewRank={relearn:0,reinforce:1,routine:2,new:3};
+ const pendingReviews=reviewMinutesPerItem===null?[]:reviews.items.filter(r=>r.dueDate<=last)
+  .sort((a,b)=>reviewRank[a.reviewPriority]-reviewRank[b.reviewPriority]||cmp(a.dueDate,b.dueDate)||b.lapses-a.lapses||cmp(a.key,b.key));
  const placedReviews=new Set();
  function allocate(d,j,minutes){
   if(!minutes)return 0;
@@ -255,9 +364,9 @@ function planFrom(options,parsedTasks,logs,reviews){
   if(!n)return 0;
   let remaining=n;
   while(remaining){
-   const chunk=Math.min(CHUNK[j.difficulty],remaining);
+   const chunk=Math.min(j.focusMinutes,remaining);
    d.sessions.push({kind:'task',taskId:j.id,title:j.title,courseId:j.courseId,deadline:j.deadline,priority:j.priority,difficulty:j.difficulty,
-    minutes:chunk,recovery:j.deadline!==null&&j.deadline<today});
+    minutes:chunk,learningSignal:j.learningSignal,focusMinutes:j.focusMinutes,recovery:j.deadline!==null&&j.deadline<today});
    remaining-=chunk;
   }
   j.remainingMinutes-=n;j.scheduledMinutes+=n;j.lastScheduledDate=d.date;
@@ -293,7 +402,7 @@ function planFrom(options,parsedTasks,logs,reviews){
    if(d.freeMinutes<reviewMinutesPerItem)break;
    if(r.dueDate>d.date||placedReviews.has(r.key))continue;
    placedReviews.add(r.key);
-   d.sessions.push({kind:'review',reviewKey:r.key,itemId:r.itemId,reviewKind:r.kind,index:r.index,source:r.source,minutes:reviewMinutesPerItem,dueDate:r.dueDate});
+   d.sessions.push({kind:'review',reviewKey:r.key,itemId:r.itemId,reviewKind:r.kind,index:r.index,source:r.source,minutes:reviewMinutesPerItem,dueDate:r.dueDate,reviewPriority:r.reviewPriority});
    d.allocatedMinutes+=reviewMinutesPerItem;d.freeMinutes-=reviewMinutesPerItem;
   }
   // Recover already-overdue work and fill slack by priority/difficulty. Never
@@ -323,7 +432,13 @@ function planFrom(options,parsedTasks,logs,reviews){
   else risk='fits-known-capacity';
   return {...j,risk,shortfallMinutes:within?j.remainingMinutes:null,
    knownCapacityThroughDeadline:knownCapacity,unknownDaysThroughDeadline:unknownDays,
-   additionalKnownWorkMinutesThroughDeadline:additional,missingEstimateBeforeDeadline:Boolean(missingEstimateBeforeDeadline)};
+   additionalKnownWorkMinutesThroughDeadline:additional,missingEstimateBeforeDeadline:Boolean(missingEstimateBeforeDeadline),
+   riskExplanation:{code:risk,daysUntilDeadline:j.deadline?distance(today,j.deadline):null,
+    estimatedMinutes:j.effortMinutes,scheduledMinutes:j.scheduledMinutes,remainingMinutes:j.remainingMinutes,
+    knownWorkThroughDeadline:prefixDemand,knownCapacityThroughDeadline:knownCapacity,
+    knownBufferMinutes:within?knownCapacity-prefixDemand:null,unknownAvailabilityDays:unknownDays,
+    missingEstimateBeforeDeadline:Boolean(missingEstimateBeforeDeadline),
+    confidence:!within||j.effortMinutes===null||unknownDays||missingEstimateBeforeDeadline?'incomplete':'conditional'}};
  }).sort((a,b)=>cmp(a.deadline||'9999-12-31',b.deadline||'9999-12-31')||cmp(a.id,b.id));
  const totalTaskMinutes=known.reduce((n,j)=>n+j.effortMinutes,0),scheduledTaskMinutes=known.reduce((n,j)=>n+j.scheduledMinutes,0);
  return {version:STUDY_INTELLIGENCE_VERSION,today,through:last,days,tasks:assessments,summary:{
@@ -339,12 +454,56 @@ function planFrom(options,parsedTasks,logs,reviews){
   maxKnownPrefixShortfall:Math.max(0,...assessments.map(j=>j.additionalKnownWorkMinutesThroughDeadline??0))
  }};
 }
+function goalForecast(goal,plan,logs,diagnostics){
+ if(!goal)return null;
+ const recorded=loggedPeriod(logs,goal.startDate,goal.deadline).loggedMinutes;
+ const remaining=Math.max(0,goal.minutes-recorded);
+ const days=plan.days.filter(d=>d.date>=goal.startDate&&d.date<=goal.deadline);
+ const knownCapacityMinutes=days.reduce((n,d)=>n+(d.capacityMinutes??0),0);
+ const plannedMinutes=days.reduce((n,d)=>n+d.allocatedMinutes,0);
+ const unknownAvailabilityDays=days.filter(d=>d.capacityMinutes===null).length;
+ const outsideHorizon=goal.deadline>plan.through;
+ const incompleteLogs=diagnostics.truncated.includes('studyLog')||diagnostics.invalidLogs>0;
+ const incompletePlan=diagnostics.invalidTasks>0||diagnostics.truncated.some(k=>['tasks','quiz','flashcards'].includes(k));
+ const extraMinutes=Math.max(0,remaining-knownCapacityMinutes);
+ const unplannedMinutes=Math.max(0,remaining-plannedMinutes);
+ // Suggest time only from actual unallocated declared capacity, not arbitrary
+ // content or new tasks. Never write these slots to the plan or study log.
+ let unscheduled=unplannedMinutes;
+ const suggestedSlots=[];
+ for(const d of days){
+  const minutes=Math.min(unscheduled,d.freeMinutes??0);
+  if(minutes>0){suggestedSlots.push({date:d.date,minutes});unscheduled-=minutes;}
+ }
+ let risk;
+ if(!remaining)risk='achieved-recorded';
+ else if(goal.deadline<plan.today)risk='expired-recorded-shortfall';
+ else if(outsideHorizon)risk='outside-horizon';
+ else if(extraMinutes)risk=unknownAvailabilityDays?'capacity-unknown':'shortfall';
+ else if(unplannedMinutes)risk='unplanned';
+ else if(knownCapacityMinutes-remaining<=Math.max(15,Math.ceil(remaining*.1)))risk='tight';
+ else risk='fits-known-plan';
+ return {...goal,recordedMinutes:recorded,remainingMinutes:remaining,knownCapacityMinutes,plannedMinutes,
+  unallocatedKnownMinutes:knownCapacityMinutes-plannedMinutes,unplannedMinutes,unknownAvailabilityDays,
+  additionalKnownMinutesNeeded:outsideHorizon||goal.deadline<plan.today?null:extraMinutes,
+  suggestedSlots,unscheduledAfterSuggestionsMinutes:unscheduled,
+  outsideHorizon,incompleteLogs,incompletePlan,risk,confidence:outsideHorizon||incompleteLogs||incompletePlan||unknownAvailabilityDays?'incomplete':'conditional'};
+}
+function planDiagnostics(data,tasks,logs,parsed){
+ return {invalidTasks:tasks.invalid,invalidLogs:logs.invalid,duplicateLinkedLogs:logs.duplicates,invalidAttempts:parsed.invalid,truncated:data.truncated};
+}
+function enrichPlan(opts,tasks,logs,reviews,profile,data,parsed){
+ const plan=planFrom(opts,tasks,logs,reviews,profile),diagnostics=planDiagnostics(data,tasks,logs,parsed);
+ // Truncated or malformed data must not appear to be a fully known forecast.
+ for(const job of plan.tasks)if(diagnostics.invalidTasks||diagnostics.invalidLogs||diagnostics.truncated.some(k=>k==='tasks'||k==='studyLog'))job.riskExplanation.confidence='incomplete';
+ return {...plan,sample:data.sample,diagnostics,goalForecast:goalForecast(opts.studyGoal,plan,logs,diagnostics)};
+}
 export function createStudyPlan(state,options={}){
  const opts=planOptions(options),data=countState(state),tasks=parseTasks(state),logs=parseLogs(state,opts.today);
  const parsed=parseAttempts(state,opts.today,opts.timeZone);
  const reviews=reviewsFrom(state,parsed.attempts,opts.today,['flashcard','quiz']);
- return {...planFrom(opts,tasks,logs,reviews),sample:data.sample,diagnostics:{
-  invalidTasks:tasks.invalid,invalidLogs:logs.invalid,duplicateLinkedLogs:logs.duplicates,invalidAttempts:parsed.invalid,truncated:data.truncated}};
+ const profile=learningProfileFrom(state,parsed.attempts,reviews,opts.today,30);
+ return enrichPlan(opts,tasks,logs,reviews,profile,data,parsed);
 }
 function loggedPeriod(logs,from,to){
  const entries=[...logs.byDate].filter(([d])=>d>=from&&d<=to);
@@ -376,7 +535,7 @@ function progressFrom(state,tasks,logs,attempts,today){
   practice:{current:practiceCurrent,previous:practicePrevious,accuracyDelta:practiceCurrent.accuracy!==null&&practicePrevious.accuracy!==null?
    practiceCurrent.accuracy-practicePrevious.accuracy:null}};
 }
-function recommendationsFor(plan,weakness,review,progress){
+function recommendationsFor(plan,weakness,review,progress,profile){
  const out=[],add=(code,priority,data={})=>out.push({code,priority,...data});
  if(plan.summary.unknownAvailabilityDays)add('enter-availability','high',{days:plan.summary.unknownAvailabilityDays});
  if(plan.summary.unknownEffortTasks)add('estimate-task-effort','high',{taskIds:plan.tasks.filter(t=>t.effortMinutes===null).map(t=>t.id)});
@@ -395,6 +554,28 @@ function recommendationsFor(plan,weakness,review,progress){
  for(const s of weakness.sources.filter(s=>s.signal==='limited-evidence'&&s.failedObservations>0).slice(0,3))
   add('confirm-weak-source','medium',{source:s.source,observations:s.observations,failedObservations:s.failedObservations});
  if(weakness.observations<3)add('collect-practice-evidence','medium',{observations:weakness.observations});
+ // Concrete missed-item recommendations use exact current links or a uniquely
+ // identified material. Never create a new attempt or promise mastery.
+ const actionable=profile.items.filter(i=>i.evidence.failedObservations>0&&(i.item||i.materialId)&&
+  (i.lastCorrect===false||i.evidence.signal==='needs-relearning'||i.evidence.activeDays<3));
+ actionable.sort((a,b)=>Number(a.lastCorrect)-Number(b.lastCorrect)||b.evidence.failedObservations-a.evidence.failedObservations||cmp(a.key,b.key));
+ const revisited=new Set();let emitted=0;
+ for(const item of actionable){
+  if(emitted>=10)break;
+  if(!item.item&&revisited.has(item.materialId))continue;
+  emitted++;
+  if(item.item)add('relearn-item',item.lastCorrect===false?'high':'medium',{item:item.item,kind:item.kind,source:item.source,courseId:item.courseId,
+   observations:item.evidence.observations,failedObservations:item.evidence.failedObservations,lastCorrect:item.lastCorrect,
+   strategies:item.kind==='quiz'?['analyze-quiz-errors','retry-without-options','spaced-review']:['active-recall','spaced-review']});
+  else if(item.materialId){
+   revisited.add(item.materialId);
+   add('revisit-material','medium',{materialId:item.materialId,source:item.source,courseId:item.courseId,kind:item.kind,
+    observations:item.evidence.observations,failedObservations:item.evidence.failedObservations});
+  }
+ }
+ const goal=plan.goalForecast;
+ if(goal&&goal.remainingMinutes>0)add('review-study-goal',goal.risk==='shortfall'||goal.risk==='expired-recorded-shortfall'?'high':'medium',{
+  risk:goal.risk,remainingMinutes:goal.remainingMinutes,additionalKnownMinutesNeeded:goal.additionalKnownMinutesNeeded,unplannedMinutes:goal.unplannedMinutes,deadline:goal.deadline});
  if(progress.study.current.activeDays===0)add('record-study-time','medium');
  else if(progress.study.deltaMinutes!==null&&progress.study.deltaMinutes<0)
   add('review-study-consistency','medium',{changeMinutes:progress.study.deltaMinutes});
@@ -406,8 +587,9 @@ export function analyzeProgress(state,options={}){
   parsed=parseAttempts(state,opts.today,opts.timeZone);
  const weakness=weaknessesFrom(state,parsed.attempts,opts.today,30);
  const reviews=reviewsFrom(state,parsed.attempts,opts.today,['flashcard','quiz']);
- const plan=planFrom(opts,tasks,logs,reviews),progress=progressFrom(state,tasks.tasks,logs,parsed.attempts,opts.today);
+ const profile=learningProfileFrom(state,parsed.attempts,reviews,opts.today,30);
+ const plan=enrichPlan(opts,tasks,logs,reviews,profile,data,parsed),progress=progressFrom(state,tasks.tasks,logs,parsed.attempts,opts.today);
  return {version:STUDY_INTELLIGENCE_VERSION,sample:data.sample,today:opts.today,
-  progress,weaknesses:weakness,reviews,plan,recommendations:recommendationsFor(plan,weakness,reviews,progress),
+  progress,weaknesses:weakness,learningProfile:profile,reviews,plan,goalForecast:plan.goalForecast,recommendations:recommendationsFor(plan,weakness,reviews,progress,profile),
   diagnostics:{invalidTasks:tasks.invalid,invalidLogs:logs.invalid,duplicateLinkedLogs:logs.duplicates,invalidAttempts:parsed.invalid,truncated:data.truncated}};
 }
