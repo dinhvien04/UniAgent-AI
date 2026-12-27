@@ -59,9 +59,9 @@ try{
         }
         if(viewport.width<=760&&v==='dashboard'){const main=await p.locator('.focus-main').boundingBox(),actions=await p.locator('.focus-actions').boundingBox();assert.ok(actions.y>=main.y+main.height,'mobile focus actions must not overlap study count');const note=await p.locator('.sample-notice > span').boundingBox(),cta=await p.locator('.sample-notice .button').boundingBox();assert.ok(note.width>=210&&note.height<=(language==='vi'?70:50)&&cta.y>=note.y+note.height-1,'mobile sample notice must remain readable and stack its action');}
         if(viewport.width<=760&&v==='calendar')assert.ok(await p.locator('.calendar-week').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile agenda must not scroll horizontally');
-        if(v==='dashboard'){assert.equal(await p.locator('.weekly-goal .goal-value strong').textContent(),language==='vi'?'215 phút':'215 min');assert.ok(await p.locator('.week-ahead .goal-value strong').textContent());}
-        if(v==='review'){assert.equal(await p.locator('.practice-stats strong').first().textContent(),'—','no practice history is not 0% accuracy');assert.ok(await p.locator('.adaptive-review-queue').isVisible());}
-        if(v==='calendar'){assert.ok(await p.locator('.adaptive-plan').isVisible());assert.equal(await p.locator('.adaptive-metrics strong').first().textContent(),'—','unknown availability is not zero');}
+        if(v==='dashboard'){assert.equal(await p.locator('.weekly-goal .goal-value strong').textContent(),language==='vi'?'215 phút':'215 min');assert.ok(await p.locator('.week-ahead .goal-value strong').textContent());assert.equal(await p.locator('.bar-pair').count(),7);assert.equal(await p.locator('.learning-pulse .pulse-metrics strong').first().textContent(),'1');}
+        if(v==='review'){assert.equal(await p.locator('.practice-stats strong').first().textContent(),'—','no practice history is not 0% accuracy');assert.ok(await p.locator('.adaptive-review-queue').isVisible());assert.equal(await p.locator('.practice-jumps button').count(),3);}
+        if(v==='calendar'){assert.ok(await p.locator('.adaptive-plan').isVisible());assert.equal(await p.locator('.adaptive-metrics strong').first().textContent(),'—','unknown availability is not zero');assert.equal(await p.locator('.capacity-meter.unknown').count(),7);assert.equal(await p.locator('#f-forecastGoal').inputValue(),'');assert.equal(await p.locator('.goal-forecast').count(),0);}
         if(v==='dashboard'){assert.equal(await p.locator('#app .focus-main h2').count(),1);assert.equal(await p.locator('.focus-number').textContent(),'1');assert.equal(await p.locator('.orbital-illustration').count(),0);}
         if(v==='assistant'){
           const chat=await p.locator('.chat-card').boundingBox(),rail=await p.locator('.assistant-shortcuts').boundingBox();
@@ -211,23 +211,32 @@ try{
     await p.route('**/api/agent',async route=>{
       if(route.request().method()==='GET')return route.fulfill({json:{public:{available:true},managed:true}});
       const body=route.request().postDataJSON();assert.deepEqual(body.config,{mode:'public'});publicPosts.push(body.prompt);
-      if(body.prompt==='Public quota test')return route.fulfill({status:429,json:{error:'Public AI quota reached. Please wait or try again after the daily reset.',code:'PUBLIC_QUOTA'}});
-      if(body.prompt===knowledgePrompt)return route.fulfill({json:{mode:'ai',reply:'Synthetic provider response for binary search [K1].',sources:[{key:'K1',title:'Binary search',reference:'Sample reference',url:'https://www.openstax.org/'}],actions:[],retrieval:{strategy:'hybrid'}}});
+      if(body.prompt==='Public quota test')return route.fulfill({status:429,headers:{'Retry-After':'60'},json:{error:'Public AI quota reached. Please wait or try again after the daily reset.',code:'PUBLIC_QUOTA'}});
+      if(body.prompt===knowledgePrompt)return route.fulfill({json:{mode:'ai',reply:['## Binary search','**Synthetic** provider response [K1]. Uncited [K2].','- Compare midpoint','- Narrow range','','```js','const result = values.find(x => x < 4); // '+ 'x'.repeat(160),'```','','| Step | Result |','| --- | --- |','| 1 | Found |','','<img src=x onerror=alert(1)>'].join('\n'),sources:[{key:'K1',title:'Binary search',reference:'Sample reference',url:'https://www.openstax.org/'}],references:[{key:'K2',title:'Further reading',url:'https://www.openstax.org/'}],actions:[],retrieval:{strategy:'hybrid',model:'@cf/baai/bge-m3',dimensions:1024}}});
       if(body.prompt===taskPrompt)return route.fulfill({json:{mode:'workspace',inference:true,reply:'Review the proposed task.',actions:[{name:'create_task',title:'Demo revision',courseId:'',date:new Date().toISOString().slice(0,10),priority:'high',minutes:30}]}});
       return route.fulfill({status:400,json:{error:'Unexpected synthetic demo prompt'}});
     });
     await p.locator('a[href="?demo=1#dashboard"]').click();await p.locator('.demo-guide').waitFor();
     if(drawer){await p.locator('#menu').click();await p.locator('#drawer-language').selectOption('vi');await p.keyboard.press('Escape');assert.equal(await p.locator('html').getAttribute('lang'),'vi');}
     assert.equal(await p.locator('.focus-number').textContent(),'1');
+    assert.equal(await p.locator('.demo-tip small').textContent(),drawer?'Bước 1/4':'Step 1 of 4');
     assert.equal(await p.locator('.weekly-goal progress').getAttribute('max'),'300');
     assert.equal(await p.getByText('Private normal workspace task',{exact:true}).count(),0);
     await screenshot(p,name+'-demo-dashboard');
-    await p.locator('.demo-steps [data-action=go-calendar]').click();
+    await p.locator('.demo-tip [data-action=go-calendar]').click();
     assert.ok(await p.locator('.planner-insight').isVisible());const demoBefore=Number(await p.locator('#nav-count').textContent());
     assert.ok(await p.locator('.adaptive-plan').isVisible());assert.equal(await p.locator('#f-available').inputValue(),'90');
     assert.ok(await p.locator('.capacity-warning').isVisible(),'sample 90 minute availability has a real 10 minute shortfall');
+    assert.ok(await p.locator('.risk-detail').first().isVisible());
+    assert.equal(await p.locator('#f-forecastGoal').inputValue(),'300');
+    assert.ok(await p.locator('.goal-forecast').isVisible());
+    assert.equal(await p.locator('.goal-forecast .forecast-values strong').nth(1).textContent(),drawer?'260 phút':'260 min');
     await p.locator('#f-available').fill('120');await p.locator('#adaptive-form button').click();
-    assert.equal(await p.locator('.capacity-warning').count(),0,'more availability must recompute the actual plan');
+    assert.equal(await p.locator('.capacity-warning').count(),0,'more availability must recompute the actual plan');assert.equal(await p.locator('.capacity-meter.unknown').count(),0);assert.equal(await p.locator('.capacity-strip .capacity-cell').count(),7);
+    await p.locator('#f-forecastGoal').fill('1000');await p.locator('#adaptive-form button').click();
+    assert.equal(await p.locator('.goal-forecast .forecast-values strong').nth(1).textContent(),drawer?'960 phút':'960 min');
+    assert.match(await p.locator('.goal-forecast .forecast-head .tag').textContent(),drawer?/Thiếu thời gian/:/Capacity shortfall/);
+    await p.locator('#f-forecastGoal').fill('300');await p.locator('#adaptive-form button').click();
     assert.equal(Number(await p.locator('#nav-count').textContent()),demoBefore,'adaptive preview must not add tasks');
     await p.locator('.adaptive-days summary').click();assert.ok(await p.locator('.adaptive-session').count()>0);
     await screenshot(p,name+'-demo-adaptive-plan');
@@ -238,13 +247,16 @@ try{
     assert.ok(Number(await p.locator('#nav-count').textContent())>demoBefore);
     await p.locator('.demo-steps [data-action=go-review]').click();
     assert.equal(await p.locator('.practice-stats strong').nth(0).textContent(),'—');
-    await click(p,'quiz-answer');await click(p,'flip');await click(p,'flash-again');
+    await click(p,'jump-quiz');assert.equal(await p.evaluate(()=>document.activeElement.closest('.quiz-panel')!==null),true);await click(p,'quiz-answer');assert.equal(await p.locator('.quiz-completion').getAttribute('aria-valuenow'),'1');assert.ok(await p.locator('.quiz-feedback').isVisible());assert.equal(await p.locator('.quiz-option.correct .option-result').count(),1);await click(p,'flip');await click(p,'flash-again');
     assert.notEqual(await p.locator('.practice-stats strong').nth(0).textContent(),'—');
     assert.equal(await p.locator('.practice-stats strong').nth(1).textContent(),'0 / 1');
     assert.ok(Number(await p.locator('.practice-stats strong').nth(2).textContent())>=1);
     await p.locator('.adaptive-review-queue [data-action=review-due]').first().click();
     assert.equal(await p.locator('.practice-stats strong').nth(1).textContent(),'0 / 1','opening a scheduled item cannot record a rating');
     assert.ok(await p.locator('.adaptive-review-queue .adaptive-weakness').isVisible(),'actual attempt evidence reaches module');
+    assert.ok(await p.locator('.learning-profile .profile-metrics').count()>0,'v2 profile displays actual separate outcomes');
+    const relearn=p.locator('[data-action=relearn-item]').first();assert.ok(await relearn.isVisible());
+    await relearn.click();assert.equal(await p.locator('.practice-stats strong').nth(1).textContent(),'0 / 1','relearning navigation cannot rate a card');
     await screenshot(p,name+'-demo-review');
     await p.locator('.demo-steps [data-action=go-assistant]').click();
     const demoTasks=Number(await p.locator('#nav-count').textContent());
@@ -252,6 +264,19 @@ try{
     assert.equal(await p.locator('#prompt').inputValue(),knowledgePrompt,'localized read starter must prefill the expected question');
     await p.locator('.chat-send').click();await p.locator('.chat-message.assistant').nth(1).waitFor();
     await p.locator('.source-list .source-item').first().waitFor();
+    const response=p.locator('.markdown-answer').last();
+    assert.equal(await response.locator('h3').textContent(),'Binary search');
+    assert.equal(await response.locator('strong').textContent(),'Synthetic');
+    assert.equal(await response.locator('li').count(),2);
+    assert.equal(await response.locator('.inline-citation').count(),1,'uncited further reading must not become a citation');
+    assert.equal(await response.locator('img').count(),0);
+    assert.ok((await response.locator('pre code').textContent()).includes('x < 4'));
+    assert.equal(await response.locator('table tbody td').count(),2);
+    assert.ok(await p.locator('.chat-messages').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'long code cannot overflow the conversation');
+    const cited=await response.locator('.inline-citation').getAttribute('data-id');
+    await response.locator('.inline-citation').click();
+    assert.equal(await p.evaluate(()=>document.activeElement.id),cited);
+    await screenshot(p,name+'-demo-markdown');
     assert.deepEqual(publicPosts,[knowledgePrompt],'public demo read prompt must reach the synthetic API unchanged');
     assert.equal(await p.locator('.action-card').count(),0,'read-only demo prompt must not propose a mutation');
     assert.equal(Number(await p.locator('#nav-count').textContent()),demoTasks);
@@ -267,6 +292,16 @@ try{
     await p.locator('.chat-error').last().waitFor();assert.deepEqual(publicPosts,[knowledgePrompt,taskPrompt,'Public quota test']);
     assert.match(await p.locator('.chat-header .pill').textContent(),drawer?/AI chưa khả dụng/:/AI unavailable/);
     assert.equal(await p.locator('.action-card').count(),1,'quota failure must not create local proposals');
+    assert.ok((await p.locator('.error-recovery').innerText()).includes('60'));
+    await p.locator('#prompt').fill('Keep this draft');
+    await click(p,'restore-question');assert.equal(await p.locator('#prompt').inputValue(),'Keep this draft');
+    await p.locator('#prompt').fill('');await click(p,'restore-question');
+    assert.equal(await p.locator('#prompt').inputValue(),'Public quota test');
+    assert.equal(publicPosts.length,3,'restore question only prefills, never auto retries');
+    await p.locator('#prompt').fill('');
+    await p.locator('.demo-steps [data-action=go-dashboard]').click();
+    assert.equal(await p.locator('.learning-pulse .pulse-metrics strong').nth(1).textContent(),'2','learning pulse is updated by real quiz and flashcard attempts');
+    await p.locator('.demo-steps [data-action=go-assistant]').click();
     await screenshot(p,name+'-demo-assistant');
     assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1')),normalSnapshot);
     assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-ui-weekly-goal-v1')),goalSnapshot);
@@ -277,6 +312,26 @@ try{
     assert.equal(await p.locator('html').getAttribute('lang'),'en','demo language does not overwrite normal preference');
     console.log('PASS '+name+': isolated guided demo, real goal, deadline plan, practice evidence, synthetic public AI response and quota/approval UI');
     await ctx.close();console.log('PASS '+name+': 8 views × 2 themes × 2 languages, workflows, backup, empty state, reduced motion, navigation');
+  }
+  // A late AI response must never be attached to a workspace replaced while waiting.
+  {
+    const ctx=await browser.newContext({viewport:{width:1024,height:768}}),p=await ctx.newPage();
+    p.on('pageerror',e=>errors.push(e.message));
+    let release;const gate=new Promise(resolve=>{release=resolve});
+    await p.route('**/api/agent',async route=>{
+      if(route.request().method()==='GET')return route.fulfill({json:{public:{available:true},managed:false}});
+      await gate;await route.fulfill({json:{mode:'ai',reply:'Stale response should not appear',sources:[],actions:[{name:'create_task',title:'Stale task',courseId:'',date:new Date().toISOString().slice(0,10),priority:'medium',minutes:15}]}});
+    });
+    await view(p,'assistant');await p.locator('#prompt').fill('Create task for old workspace');
+    await p.locator('.chat-send').click();await p.locator('.thinking').waitFor();
+    await p.locator('[data-view=settings]').click();await click(p,'clear-data');
+    await p.getByRole('button',{name:'Clear workspace',exact:true}).last().click();await p.locator('#app[data-page=dashboard]').waitFor();
+    await p.locator('[data-view=assistant]').click();
+    release();await p.locator('.thinking').waitFor({state:'hidden'});
+    assert.equal(await p.locator('.action-card').count(),0);
+    assert.equal(await p.getByText('Stale response should not appear',{exact:true}).count(),0);
+    assert.equal(await p.locator('#nav-count').textContent(),'0');
+    await ctx.close();console.log('PASS late synthetic API response discarded after workspace replacement');
   }
   if(process.env.UI_PREVIEW_HTML){
     const ctx=await browser.newContext({viewport:{width:1440,height:1000}});
