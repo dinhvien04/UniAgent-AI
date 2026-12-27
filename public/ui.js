@@ -57,3 +57,83 @@ export function reviewEvidence(history) {
 export function validStudyGoal(value) {
  const n=Number(value);return Number.isInteger(n)&&n>=15&&n<=10080?n:0;
 }
+
+// Restricted, presentation-only Markdown for untrusted assistant responses.
+// No raw HTML, arbitrary URL links, images, embedded media or executable markup.
+// All content is escaped at the token boundary; the only interactive inline
+// elements reference an exact, unique source returned for this response.
+const escapeText=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+export function citationTargets(sources,messageIndex) {
+ const result=new Map(), duplicates=new Set();
+ if(!Number.isSafeInteger(messageIndex)||messageIndex<0||!Array.isArray(sources))return result;
+ sources.forEach((source,index)=>{
+  const key=typeof source?.key==='string'?source.key.toUpperCase():'';
+  if(!/^[KW][1-9]\d{0,4}$/.test(key)||typeof source.title!=='string'||!source.title.trim())return;
+  if(result.has(key)){result.delete(key);duplicates.add(key)}
+  else if(!duplicates.has(key))result.set(key,'message-'+messageIndex+'-source-'+index);
+ });
+ return result;
+}
+function inlineMarkdown(text,targets,depth=0) {
+ if(depth>2)return escapeText(text);
+ // Ordered alternatives keep literal code and Markdown links inert. Nested
+ // emphasis is intentionally bounded; unsupported syntax stays visible.
+ const pattern=/`([^`\n]+)`|\[([^\]\n]+)\]\(([^\s\n)]+)\)|\[([KW]\d+)\]|\*\*([^*\n]+)\*\*|__([^_\n]+)__|(?<![\w*])\*([^*\n]+)\*(?!\*)|(?<![\w_])_([^_\n]+)_(?![\w_])/gi;
+ let out='',from=0;
+ for(const match of text.matchAll(pattern)){
+  out+=escapeText(text.slice(from,match.index));from=match.index+match[0].length;
+  if(match[1]!==undefined)out+='<code>'+escapeText(match[1])+'</code>';
+  else if(match[2]!==undefined)out+=escapeText(match[0]);
+  else if(match[4]!==undefined){
+   const target=targets.get(match[4].toUpperCase());
+   out+=target?'<button type="button" class="inline-citation" data-action="show-source" data-id="'+escapeText(target)+'">'+escapeText(match[0])+'</button>':escapeText(match[0]);
+  }else if(match[5]!==undefined||match[6]!==undefined)out+='<strong>'+inlineMarkdown(match[5]??match[6],targets,depth+1)+'</strong>';
+  else out+='<em>'+inlineMarkdown(match[7]??match[8],targets,depth+1)+'</em>';
+ }
+ return out+escapeText(text.slice(from));
+}
+export function renderAssistantMarkdown(value,{targets=new Map(),copyLabel='Copy code',codeLabel='Code'}={}) {
+ const lines=String(value??'').replace(/\r\n?/g,'\n').split('\n'),out=[];
+ const inline=t=>inlineMarkdown(t,targets);
+ const fence=/^\s{0,3}(`{3,}|~{3,})([\w.+#-]{0,24})\s*$/;
+ const head=/^\s{0,3}#{1,6}\s+(.+)$/;
+ const list=/^\s{0,3}([-+*•]|\d{1,5}[.)])\s+(.+)$/;
+ const quote=/^\s{0,3}>\s?(.*)$/;
+ const separator=/^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/;
+ const cells=line=>line.trim().replace(/^\||\|$/g,'').split('|').map(v=>v.trim());
+ const tableSeparator=line=>line?.includes('|')&&cells(line).every(c=>/^:?-{3,}:?$/.test(c));
+ const startsBlock=(line,next)=>fence.test(line)||head.test(line)||list.test(line)||quote.test(line)||separator.test(line)||(line.includes('|')&&tableSeparator(next));
+ for(let i=0;i<lines.length;){
+  const line=lines[i];if(!line.trim()){i++;continue}
+  const code=line.match(fence);
+  if(code){
+   const body=[];i++;
+   while(i<lines.length){const close=lines[i].trim();if(close.length>=code[1].length&&[...close].every(c=>c===code[1][0])){i++;break}body.push(lines[i++])}
+   out.push('<div class="code-block"><div class="code-toolbar"><span>'+escapeText(code[2]||codeLabel)+'</span><button type="button" class="button small copy-code" data-action="copy-code">'+escapeText(copyLabel)+'</button></div><pre tabindex="0"><code>'+escapeText(body.join('\n'))+'</code></pre></div>');continue;
+  }
+  const heading=line.match(head);if(heading){out.push('<h3>'+inline(heading[1])+'</h3>');i++;continue}
+  if(separator.test(line)){out.push('<hr>');i++;continue}
+  if(line.includes('|')&&tableSeparator(lines[i+1])){
+   const columns=cells(line),delimiters=cells(lines[i+1]);
+   if(columns.length===delimiters.length&&columns.length>1&&columns.length<=12){
+    i+=2;const rows=[];
+    while(i<lines.length&&lines[i].includes('|')&&cells(lines[i]).length===columns.length&&!fence.test(lines[i]))rows.push(cells(lines[i++]));
+    out.push('<div class="markdown-table" tabindex="0"><table><thead><tr>'+columns.map(c=>'<th scope="col">'+inline(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+inline(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>');continue;
+   }
+  }
+  const item=line.match(list);
+  if(item){
+   const ordered=/^\d/.test(item[1]),tag=ordered?'ol':'ul',rows=[];
+   while(i<lines.length){const next=lines[i].match(list);if(!next||/^\d/.test(next[1])!==ordered)break;rows.push('<li>'+inline(next[2])+'</li>');i++}
+   out.push('<'+tag+(ordered?' start="'+parseInt(item[1],10)+'"':'')+'>'+rows.join('')+'</'+tag+'>');continue;
+  }
+  if(quote.test(line)){
+   const rows=[];while(i<lines.length&&quote.test(lines[i]))rows.push(inline(lines[i++].match(quote)[1]));
+   out.push('<blockquote>'+rows.join('<br>')+'</blockquote>');continue;
+  }
+  const paragraph=[inline(line)];i++;
+  while(i<lines.length&&lines[i].trim()&&!startsBlock(lines[i],lines[i+1]))paragraph.push(inline(lines[i++]));
+  out.push('<p>'+paragraph.join('<br>')+'</p>');
+ }
+ return out.join('');
+}
