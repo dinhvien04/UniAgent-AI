@@ -38,8 +38,8 @@ test('default public chat sends server credentials, ignores supplied tokens and 
   let calls=0,reservations=0;
   const r=await handle(req('giai thich binary search',config),env,async(url,opts)=>{
    calls++;if(!url.includes('/ai/run/'))assert.notEqual(JSON.parse(opts.body).model,'@cf/fake/expensive');return cf(url,opts);
-  },async(url,opts)=>{reservations++;assert.equal(url,env.UPSTASH_REDIS_REST_URL+'/');assert.equal(opts.redirect,'error');const cmd=JSON.parse(opts.body);assert.equal(cmd[0],'EVAL');assert.equal(cmd[1],RESERVE_SCRIPT);assert.equal(cmd[6],2);return ok()});
-  assert.equal(r.status,200);const j=await r.json();assert.equal(j.mode,'ai');assert.equal(calls,2);assert.equal(reservations,1);assert.equal(j.retrieval.strategy,'lexical-fallback');
+  },async(url,opts)=>{reservations++;assert.equal(url,env.UPSTASH_REDIS_REST_URL+'/');assert.equal(opts.redirect,'error');const cmd=JSON.parse(opts.body);assert.equal(cmd[0],'EVAL');assert.equal(cmd[1],RESERVE_SCRIPT);assert.equal(cmd[6],1);return ok()});
+  assert.equal(r.status,200);const j=await r.json();assert.equal(j.mode,'ai');assert.equal(calls,2);assert.equal(reservations,2);assert.equal(j.retrieval.strategy,'lexical-fallback');
  }
 });
 test('exact public GPA and task proposal must pass real transport gate, canonical results cannot be rewritten',async()=>{
@@ -97,11 +97,11 @@ test('shared quota command carries atomic keys, bounded limits, and resets in UT
  assert.equal((await reserve('b')).status,200);assert.equal((await reserve('c')).status,429);
  assert.equal((await reserve('a',now+86400000)).status,200);
 });
-test('public multi-clause shares one conservative reservation, preserves approval and propagates real errors',async()=>{
+test('public multi-clause reserves mandatory chats and actual optional embedding, preserves approval and propagates real errors',async()=>{
  const prompt='Tạo task đọc sách ngày mai 30 phút; giải thích định lý Bayes';
  let reservations=0,calls=0;
- const r=await handle(req(prompt),env,async(url,opts)=>{calls++;return cf(url,opts)},async(_,opt)=>{reservations++;assert.equal(JSON.parse(opt.body)[6],6);return ok()});
- assert.equal(r.status,200);const j=await r.json();assert.equal(j.mode,'ai');assert.equal(j.actions.length,1);assert.equal(reservations,1);assert.ok(calls<=6&&calls>=1);
+ const r=await handle(req(prompt),env,async(url,opts)=>{calls++;return cf(url,opts)},async(_,opt)=>{reservations++;assert.equal(JSON.parse(opt.body)[6],1);return ok()});
+ assert.equal(r.status,200);const j=await r.json();assert.equal(j.mode,'ai');assert.equal(j.actions.length,1);assert.equal(reservations,2);assert.equal(calls,2);
  const failed=await handle(req(prompt),env,()=>new Response(null,{status:429}),ok);assert.equal(failed.status,429);assert.equal((await failed.json()).actions,undefined);
 });
 test('quota URL validation rejects redirects, origins other than Upstash and incomplete config',()=>{
