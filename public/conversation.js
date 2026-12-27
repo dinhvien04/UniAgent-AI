@@ -71,9 +71,12 @@ const ACTION_OR_META=/^(?:(?:please|can you|could you|would you|i want you to|to
 // Explicit references to a prior worked example, only when phrased as a question.
 const EXAMPLE_REFERENCE=/\b(?:mang do|mang nay|vi du do|vi du tren|du lieu do|bai toan do|gia tri do|that array|previous example|that example|those values)\b/;
 const EXAMPLE_QUESTION=/\b(?:bao nhieu|may lan|may buoc|the nao|nhu the nao|tai sao|vi sao|how many|how long|what if|why|how)\b/;
+// A budget update can be followed by an explicit, read-only request for the
+// updated schedule and the missed question. Do not absorb arbitrary new topics.
+const BUDGET_ADVISORY=/^(?:neu )?moi ngay (?:chi |chi con |con |ranh )?\d+(?:[.,]\d+)?\s*(?:p|phut|h|gio)(?: (?:thi sao|thoi|the nao))?[?., ]+(?:cho (?:toi|minh|tao|tui) )?(?:lich on|ke hoach on)(?: cu the)?(?: va noi ro cau nao (?:toi|minh|tao|tui) da sai)?(?:,? khong (?:tao|them) (?:task|cong viec))?$/;
 export function isTopicFollowup(prompt){
  const q=normalized(prompt);
- return EXPLICIT_SHORT_FOLLOWUP.test(q)||TOPIC_FOLLOWUP.test(q)||referential.test(foldText(prompt).trim())||
+ return BUDGET_ADVISORY.test(q)||EXPLICIT_SHORT_FOLLOWUP.test(q)||TOPIC_FOLLOWUP.test(q)||referential.test(foldText(prompt).trim())||
   (EXAMPLE_REFERENCE.test(q)&&EXAMPLE_QUESTION.test(q)&&!imperative.test(normalizeCommand(prompt)));
 }
 const DATE='day after tomorrow|hom nay|hnay|h nay|ngay mai|ng mai|nmai|n mai|hom sau|ngay kia|hom kia|hom qua|today|tomorrow|yesterday|\\d{4}-\\d{2}-\\d{2}';

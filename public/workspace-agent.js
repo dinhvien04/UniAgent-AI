@@ -363,7 +363,7 @@ const BAYES_CHANGE=/^(?:neu )?(ty le nen|do nhay|(?:ty le )?duong tinh gia|do da
 const bayesKey=t=>t==='ty le nen'?'base':t==='do nhay'?'sensitivity':'falsePositive';
 function bayesInputs(prompt){
  const q=fold(prompt);
- if(!/\bxac suat (?:mac )?benh (?:khi|neu|sau khi) (?:test |xet nghiem )?duong tinh\b/.test(q)||/[;\n]/.test(q)||(q.match(/\?/g)||[]).length>1)return null;
+ if(!/\bxac suat (?:mac |bi |co )?benh (?:khi|neu|sau khi) (?:co (?:ket qua )?)?(?:test |xet nghiem )?duong tinh\b/.test(q)||/[;\n]/.test(q)||(q.match(/\?/g)||[]).length>1)return null;
  const matches=[...q.matchAll(/\b(ty le nen|do nhay|(?:ty le )?duong tinh gia|do dac hieu)\s*(?:la |=\s*)?(-?\d+(?:[.,]\d+)?)\s*%/g)];
  if(matches.length!==3||(q.match(/%/g)||[]).length!==3)return null;
  const rates={};

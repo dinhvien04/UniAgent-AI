@@ -96,7 +96,7 @@ export function studyLiveDialogues(today=DEFAULT_STUDY_TEST_DATE){
 export function verifyStudyTurnContract(response,turn){
  const failures=[];
  if(!response||!['ai','workspace'].includes(response.mode))failures.push('unexpected-mode');
- if(turn.requiresRealAI&&response?.mode!=='ai')failures.push('real-ai-mode-not-reported');
+ if(turn.requiresRealAI&&response?.mode!=='ai'&&!(response?.mode==='workspace'&&response.inference===true))failures.push('real-ai-mode-not-reported');
  if(typeof response?.reply!=='string'||!response.reply.trim())failures.push('missing-reply');
  const actions=Array.isArray(response?.actions)?response.actions:null;
  if(!actions||actions.length!==turn.expectedActions.length)failures.push('unexpected-action-count');

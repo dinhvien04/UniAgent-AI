@@ -102,7 +102,7 @@ test('invalid minutes are not counted in recorded time',()=>{const s=state();s.s
 test('impossible metrics and unknown topic IDs are discarded',()=>{const c=workspaceContext(state(),'Điểm yếu của mình?',{today});c.studyEvidence.topics[0].quiz.failedObservations=300;c.studyEvidence.topics[1].materialId='fake';const r=sanitizedContext(c).studyEvidence;assert.equal(r.topics.length,1);});
 test('exam capacity tampering is rejected',()=>{const c=workspaceContext(state(),exam,{today});c.studyEvidence.exam.days[0].reviewMinutes=1000;assert.equal(sanitizedContext(c).studyEvidence.exam,null);});
 test('malformed current study projection date is discarded',()=>{const c=workspaceContext(state(),exam,{today});c.studyEvidence.from=today;assert.equal(sanitizedContext(c).studyEvidence,undefined);});
-test('provider receives bounded exam evidence and no tools for advisory',async()=>{let checked=false;const {data}=await api(exam,{inspect:p=>{checked=true;assert.equal(p.tools,undefined);assert.match(p.messages[0].content,/never infer mastery/);assert.match(p.messages[1].content,/"plannedDistinctItems":4/);}});assert.ok(checked);assert.equal(data.mode,'ai');assert.deepEqual(data.actions,[]);});
+test('provider receives bounded exam evidence and no tools for advisory',async()=>{let checked=false;const {data}=await api(exam,{inspect:p=>{checked=true;assert.equal(p.tools,undefined);assert.match(p.messages[0].content,/ONLY the single word ACK/);assert.match(p.messages[1].content,/verifiedResult/);}});assert.ok(checked);assert.equal(data.mode,'workspace');assert.equal(data.inference,true);assert.deepEqual(data.actions,[]);});
 test('unrelated academic read drops injected study projection',async()=>{const q='Giải thích blockchain là gì?',context=snap(exam);const {data}=await api(q,{context,inspect:p=>assert.doesNotMatch(p.messages[1].content,/"studyEvidence"/)});assert.deepEqual(data.actions,[]);});
 test('mock model cannot mutate on read-only injection',async()=>{const q='Giải thích định lý Bayes.';const {data}=await api(q,{calls:[['remove_course',{courseId:'study-prob'}]]});assert.deepEqual(data.actions,[]);});
 test('mock provider failure surfaces error, no local simulated academic answer',async()=>{const {status,data}=await api('Giải thích Bayes có ví dụ',{fail:true});assert.equal(status,502);assert.equal(data.mode,undefined);assert.ok(data.error);});
@@ -122,4 +122,39 @@ test('public exact academic response retains mandatory inference and quota gate'
  const r=await handle(request('192.0.2.211'),env,async(url,opts)=>{providerCalls++;const p=JSON.parse(opts.body);assert.match(p.messages[1].content,/verifiedResult/);assert.equal(p.tools,undefined);return Response.json({choices:[{message:{content:'99% (invalid mock output)'},finish_reason:'stop'}]});},quota);
  const data=await r.json();assert.equal(r.status,200);assert.equal(data.inference,true);assert.equal(data.mode,'workspace');assert.equal(providerCalls,1);assert.equal(reservations,1);assert.match(data.reply,/15\.38461538%/);assert.doesNotMatch(data.reply,/invalid mock output/);
  const error=await handle(request('192.0.2.212'),env,()=>new Response(null,{status:503}),quota);assert.equal(error.status,502);assert.equal((await error.json()).reply,undefined);
+});
+
+test('compound read-only daily-budget follow-up recomputes exam projection and keeps prior subject',()=>{
+ const q='moi ngay chi con 15p thi sao? cho toi lich on cu the va noi ro cau nao toi da sai, khong tao task';
+ const h=hist(exam),r=snap(q,h).studyEvidence.exam;
+ assert.equal(r.dailyMinutes,15);assert.equal(r.deadline,'2026-12-29');
+ assert.equal(r.plannedDistinctItems,0);assert.equal(r.risk,'opportunity-shortfall');
+ assert.deepEqual(analyzeIntent(q,h).tools,[]);
+ assert.equal(resolveTopic(q.replace('khong tao task','giai thich quicksort'),h).kind,'standalone');
+});
+test('advisory schedule uses sanitized actual minutes without unrelated reference notes',async()=>{
+ const q='moi ngay chi con 15p thi sao? cho toi lich on cu the va noi ro cau nao toi da sai, khong tao task';
+ const context=snap(q,hist(exam)),expected=context.studyEvidence.exam;
+ const {status,data}=await api(q,{context,inspect:p=>{
+  assert.equal(p.tools,undefined);
+  assert.match(p.messages[0].content,/ONLY the single word ACK/);
+  assert.match(p.messages[1].content,/verifiedResult/);
+ }});
+ assert.equal(status,200);assert.equal(data.mode,'workspace');assert.equal(data.inference,true);assert.deepEqual(data.actions,[]);
+ assert.deepEqual(data.references,[]);assert.equal(data.retrieval.strategy,'none');
+ assert.match(data.reply,/Kế hoạch theo dữ liệu workspace/);assert.match(data.reply,/Điều kiện của P\(B\)/);assert.match(data.reply,/Đáp án: P\(B\) > 0/);assert.doesNotMatch(data.reply,/Đây là phản hồi mô phỏng/);
+ for(const d of expected.days)assert.ok(data.reply.includes(d.date+': công việc '+d.taskMinutes+'p, ôn '+d.reviewMinutes+'p / '+d.capacityMinutes+'p'));
+});
+test('exact public proof prompt requests one-word acknowledgement, not a long discarded explanation',async()=>{
+ const env={VERCEL:'1',CF_ACCOUNT_ID:'e'.repeat(32),CF_AI_TOKEN:'synthetic-only-provider-token',UPSTASH_REDIS_REST_URL:'https://example.upstash.io',UPSTASH_REDIS_REST_TOKEN:'synthetic-only-redis-token'};
+ const r=await handle(new Request('https://agent.test/api/agent',{method:'POST',headers:{'content-type':'application/json','x-vercel-forwarded-for':'192.0.2.215'},body:JSON.stringify({prompt:binary,context:snap(binary)})}),env,async(url,opts)=>{
+  const p=JSON.parse(opts.body);
+  assert.match(p.messages[0].content,/ONLY the single word ACK/);assert.equal(p.temperature,0);
+  return Response.json({choices:[{message:{content:'ACK'},finish_reason:'stop'}]});
+ },()=>Response.json({result:0}));
+ assert.equal(r.status,200);const data=await r.json();assert.equal(data.inference,true);assert.match(data.reply,/3 lần so sánh/);
+});
+test('common Vietnamese diagnostic-test phrasing still gets exact verified calculation',()=>{
+ const q=bayes.replace('xac suat benh khi duong tinh','xac suat bi benh khi co ket qua xet nghiem duong tinh');
+ assert.match(deterministicAnswer(q,snap(q)),/15\.38461538%/);
 });
