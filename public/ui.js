@@ -74,21 +74,91 @@ export function citationTargets(sources,messageIndex) {
  });
  return result;
 }
+// Explicit TeX delimiters only. A bounded native MathML subset. Unknown,
+// malformed or complex syntax stays literal; no raw markup or macro evaluation.
+const mathSymbols=Object.freeze({alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',theta:'θ',lambda:'λ',mu:'μ',pi:'π',rho:'ρ',sigma:'σ',phi:'φ',omega:'ω',Gamma:'Γ',Delta:'Δ',Theta:'Θ',Lambda:'Λ',Pi:'Π',Sigma:'Σ',Phi:'Φ',Omega:'Ω'});
+const mathOperators=Object.freeze({times:'×',cdot:'·',div:'÷',pm:'±',mp:'∓',le:'≤',leq:'≤',ge:'≥',geq:'≥',neq:'≠',ne:'≠',approx:'≈',equiv:'≡',in:'∈',notin:'∉',subset:'⊂',subseteq:'⊆',cup:'∪',cap:'∩',to:'→',rightarrow:'→',leftarrow:'←',infty:'∞',sum:'∑',prod:'∏',int:'∫',partial:'∂',nabla:'∇',mid:'∣',vert:'|',ldots:'…',cdots:'⋯',langle:'⟨',rangle:'⟩'});
+const mathFunctions=new Set(['sin','cos','tan','ln','log','exp','lim','min','max','det']);
+function mathBody(source){
+ if(!source.trim()||source.length>1200)throw Error('unsupported math');
+ let at=0,count=0;
+ const node=(tag,value)=>'<'+tag+'>'+escapeText(value)+'</'+tag+'>';
+ const row=parts=>'<mrow>'+parts.join('')+'</mrow>';
+ const skip=()=>{while(at<source.length&&/\s/u.test(source[at]))at++};
+ function group(depth){
+  skip();if(source[at++]!=='{')throw Error('group');const parts=sequence(depth+1,true);if(source[at++]!=='}'||!parts.length)throw Error('group');return row(parts);
+ }
+ function atom(depth){
+  if(depth>12||++count>400)throw Error('limit');skip();const ch=source[at];
+  if(ch==='{')return group(depth);
+  if(ch==='\\'){
+   const cmd=source.slice(at).match(/^\\([A-Za-z]+|[{}|%])/u);if(!cmd)throw Error('command');at+=cmd[0].length;const key=cmd[1];
+   if(key==='frac')return '<mfrac>'+group(depth)+group(depth)+'</mfrac>';
+   if(key==='sqrt')return '<msqrt>'+group(depth)+'</msqrt>';
+   if(key==='text'){
+    skip();const text=source.slice(at).match(/^\{([^{}\\]{1,120})\}/u);if(!text)throw Error('text');at+=text[0].length;return node('mtext',text[1]);
+   }
+   if(Object.hasOwn(mathSymbols,key))return node('mi',mathSymbols[key]);
+   if(Object.hasOwn(mathOperators,key))return node('mo',mathOperators[key]);
+   if(mathFunctions.has(key))return '<mi mathvariant="normal">'+key+'</mi>';
+   if('{}|%'.includes(key))return node('mo',key);
+   throw Error('command');
+  }
+  const num=source.slice(at).match(/^\d+(?:\.\d+)?/u);if(num){at+=num[0].length;return node('mn',num[0])}
+  if(ch&&/\p{L}/u.test(ch)){at++;return node('mi',ch)}
+  if(ch&&/[+\-−*/×÷·=<>≤≥≠≈∈∉⊂⊆∪∩→←∞∑∏∫∂∇±∓()\[\]|,.:;!?%′']/u.test(ch)){at++;return node('mo',ch)}
+  throw Error('atom');
+ }
+ function script(depth){skip();if(/^\d(?:\d|\.\d)/u.test(source.slice(at)))throw Error('ambiguous unbraced script');return source[at]==='{'?group(depth):atom(depth+1)}
+ function sequence(depth,inside=false){
+  if(depth>12)throw Error('depth');const parts=[];
+  while(at<source.length){
+   skip();if(at>=source.length||inside&&source[at]==='}')break;
+   let base=atom(depth),sub='',sup='';skip();
+   while(source[at]==='_'||source[at]==='^'){
+    const ch=source[at++];if(ch==='_'&&sub||ch==='^'&&sup)throw Error('duplicate script');const value=script(depth);if(ch==='_')sub=value;else sup=value;skip();
+   }
+   if(sub&&sup)base='<msubsup>'+base+sub+sup+'</msubsup>';else if(sub)base='<msub>'+base+sub+'</msub>';else if(sup)base='<msup>'+base+sup+'</msup>';
+   parts.push(base);
+  }
+  return parts;
+ }
+ const parts=sequence(0);if(at!==source.length||!parts.length)throw Error('unbalanced');return row(parts);
+}
+function mathMarkup(source,original,display=false){
+ try{
+  const math='<math xmlns="http://www.w3.org/1998/Math/MathML" display="'+(display?'block':'inline')+'"><semantics>'+mathBody(source)+'<annotation encoding="application/x-tex">'+escapeText(source)+'</annotation></semantics></math>';
+  return display?'<div class="math-display" tabindex="0">'+math+'</div>':'<span class="math-inline">'+math+'</span>';
+ }catch{return display?'<div class="math-display math-literal" tabindex="0">'+escapeText(original)+'</div>':'<span class="math-literal">'+escapeText(original)+'</span>'}
+}
+// Escaped pipes and pipes inside inline code are not column boundaries.
+function tableCells(line){
+ const raw=line.trim().replace(/^\|/,'').replace(/(?<!\\)\|$/,'');const result=[];let cell='',i=0;
+ while(i<raw.length){
+  if(raw[i]==='\\'&&raw[i+1]==='|'){cell+='|';i+=2;continue}
+  if(raw[i]==='\x60'){const close=raw.indexOf('\x60',i+1);if(close!==-1){cell+=raw.slice(i,close+1);i=close+1;continue}}
+  if(raw[i]==='|'){result.push(cell.trim());cell='';i++;continue}
+  cell+=raw[i++];
+ }
+ result.push(cell.trim());return result;
+}
 function inlineMarkdown(text,targets,depth=0) {
  if(depth>2)return escapeText(text);
  // Ordered alternatives keep literal code and Markdown links inert. Nested
  // emphasis is intentionally bounded; unsupported syntax stays visible.
- const pattern=/`([^`\n]+)`|\[([^\]\n]+)\]\(([^\s\n)]+)\)|\[([KW]\d+)\]|\*\*(?!\s)([^*\n]+?)(?<!\s)\*\*|__(?!\s)([^_\n]+?)(?<!\s)__|(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)|(?<![\w_])_(?!\s)([^_\n]+?)(?<!\s)_(?![\w_])/gi;
+ const pattern=/\x60([^\x60\n]+)\x60|\\\(([^\n]*?)\\\)|(?<![\\$])\$(?![\s$])([^$\n]+?)(?<![\s\\])\$(?!\$)|\[([^\]\n]+)\]\(([^\s\n)]+)\)|\[([KW]\d+)\]|\*\*(?!\s)([^*\n]+?)(?<!\s)\*\*|__(?!\s)([^_\n]+?)(?<!\s)__|(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)|(?<![\w_])_(?!\s)([^_\n]+?)(?<!\s)_(?![\w_])/gi;
  let out='',from=0;
  for(const match of text.matchAll(pattern)){
   out+=escapeText(text.slice(from,match.index));from=match.index+match[0].length;
   if(match[1]!==undefined)out+='<code>'+escapeText(match[1])+'</code>';
-  else if(match[2]!==undefined)out+=escapeText(match[0]);
-  else if(match[4]!==undefined){
-   const target=targets.get(match[4].toUpperCase());
+  else if(match[2]!==undefined)out+=mathMarkup(match[2],match[0]);
+  else if(match[3]!==undefined)out+=/[\\^_=+*/<>]|^[\p{L}]$/u.test(match[3])?mathMarkup(match[3],match[0]):escapeText(match[0]);
+  else if(match[4]!==undefined)out+=escapeText(match[0]);
+  else if(match[6]!==undefined){
+   const target=targets.get(match[6].toUpperCase());
    out+=target?'<button type="button" class="inline-citation" data-action="show-source" data-id="'+escapeText(target)+'">'+escapeText(match[0])+'</button>':escapeText(match[0]);
-  }else if(match[5]!==undefined||match[6]!==undefined)out+='<strong>'+inlineMarkdown(match[5]??match[6],targets,depth+1)+'</strong>';
-  else out+='<em>'+inlineMarkdown(match[7]??match[8],targets,depth+1)+'</em>';
+  }else if(match[7]!==undefined||match[8]!==undefined)out+='<strong>'+inlineMarkdown(match[7]??match[8],targets,depth+1)+'</strong>';
+  else out+='<em>'+inlineMarkdown(match[9]??match[10],targets,depth+1)+'</em>';
  }
  return out+escapeText(text.slice(from));
 }
@@ -100,9 +170,10 @@ export function renderAssistantMarkdown(value,{targets=new Map(),copyLabel='Copy
  const list=/^\s{0,3}([-+*•]|\d{1,5}[.)])\s+(.+)$/;
  const quote=/^\s{0,3}>\s?(.*)$/;
  const separator=/^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/;
- const cells=line=>line.trim().replace(/^\||\|$/g,'').split('|').map(v=>v.trim());
+ const cells=tableCells;
  const tableSeparator=line=>line?.includes('|')&&cells(line).every(c=>/^:?-{3,}:?$/.test(c));
- const startsBlock=(line,next)=>fence.test(line)||head.test(line)||list.test(line)||quote.test(line)||separator.test(line)||(line.includes('|')&&tableSeparator(next));
+ const mathStart=line=>line.trim().startsWith('$$')?'$$':line.trim().startsWith('\\[')?'\\]':null;
+ const startsBlock=(line,next)=>!!mathStart(line)||fence.test(line)||head.test(line)||list.test(line)||quote.test(line)||separator.test(line)||(line.includes('|')&&tableSeparator(next));
  for(let i=0;i<lines.length;){
   const line=lines[i];if(!line.trim()){i++;continue}
   const code=line.match(fence);
@@ -111,20 +182,32 @@ export function renderAssistantMarkdown(value,{targets=new Map(),copyLabel='Copy
    while(i<lines.length){const close=lines[i].trim();if(close.length>=code[1].length&&[...close].every(c=>c===code[1][0])){i++;break}body.push(lines[i++])}
    out.push('<div class="code-block"><div class="code-toolbar"><span>'+escapeText(code[2]||codeLabel)+'</span><button type="button" class="button small copy-code" data-action="copy-code">'+escapeText(copyLabel)+'</button></div><pre tabindex="0"><code>'+escapeText(body.join('\n'))+'</code></pre></div>');continue;
   }
+  const mathEnd=mathStart(line);
+  if(mathEnd){
+   const first=line.trim(),initial=first.slice(2);let end=i,source='',complete=false;
+   if(initial.endsWith(mathEnd)){source=initial.slice(0,-2);complete=true}
+   else{
+    const parts=[initial];
+    for(let j=i+1;j<lines.length&&j-i<=30;j++){
+     const next=lines[j];if(fence.test(next)||head.test(next))break;if(next.trim().endsWith(mathEnd)){parts.push(next.trim().slice(0,-2));source=parts.join('\n');end=j;complete=true;break}parts.push(next);
+    }
+   }
+   if(complete){out.push(mathMarkup(source,lines.slice(i,end+1).join('\n'),true));i=end+1;continue}
+  }
   const heading=line.match(head);if(heading){out.push('<h3>'+inline(heading[1])+'</h3>');i++;continue}
   if(separator.test(line)){out.push('<hr>');i++;continue}
   if(line.includes('|')&&tableSeparator(lines[i+1])){
    const columns=cells(line),delimiters=cells(lines[i+1]);
    if(columns.length===delimiters.length&&columns.length>1&&columns.length<=12){
-    i+=2;const rows=[];
+    i+=2;const rows=[],align=delimiters.map(c=>c.endsWith(':')?(c.startsWith(':')?'center':'right'):'left'),attrs=index=>align[index]==='left'?'':' class="math-table-'+align[index]+'"';
     while(i<lines.length&&lines[i].includes('|')&&cells(lines[i]).length===columns.length&&!fence.test(lines[i]))rows.push(cells(lines[i++]));
-    out.push('<div class="markdown-table" tabindex="0"><table><thead><tr>'+columns.map(c=>'<th scope="col">'+inline(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+inline(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>');continue;
+    out.push('<div class="markdown-table" tabindex="0"><table><thead><tr>'+columns.map((c,index)=>'<th scope="col"'+attrs(index)+'>'+inline(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map((c,index)=>'<td'+attrs(index)+'>'+inline(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>');continue;
    }
   }
   const item=line.match(list);
   if(item){
-   const ordered=/^\d/.test(item[1]),tag=ordered?'ol':'ul',rows=[];
-   while(i<lines.length){const next=lines[i].match(list);if(!next||/^\d/.test(next[1])!==ordered)break;rows.push('<li>'+inline(next[2])+'</li>');i++}
+   const ordered=/^\d/.test(item[1]),tag=ordered?'ol':'ul',rows=[];let expected=parseInt(item[1],10);
+   while(i<lines.length){const next=lines[i].match(list);if(!next||/^\d/.test(next[1])!==ordered)break;const value=parseInt(next[1],10);rows.push('<li'+(ordered&&value!==expected?' value="'+value+'"':'')+'>'+inline(next[2])+'</li>');expected=value+1;i++}
    out.push('<'+tag+(ordered?' start="'+parseInt(item[1],10)+'"':'')+'>'+rows.join('')+'</'+tag+'>');continue;
   }
   if(quote.test(line)){

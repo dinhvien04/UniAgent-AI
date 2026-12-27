@@ -91,7 +91,7 @@ try{
         if(viewport.width<=760&&v==='dashboard'){const main=await p.locator('.focus-main').boundingBox(),actions=await p.locator('.focus-actions').boundingBox();assert.ok(actions.y>=main.y+main.height,'mobile focus actions must not overlap study count');const note=await p.locator('.sample-notice > span').boundingBox(),cta=await p.locator('.sample-notice .button').boundingBox();assert.ok(note.width>=210&&note.height<=(language==='vi'?70:50)&&cta.y>=note.y+note.height-1,'mobile sample notice must remain readable and stack its action');}
         if(viewport.width<=760&&v==='calendar')assert.ok(await p.locator('.calendar-week').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile agenda must not scroll horizontally');
         if(v==='dashboard'){assert.equal(await p.locator('.weekly-goal .goal-value strong').textContent(),language==='vi'?'215 phút':'215 min');assert.ok(await p.locator('.week-ahead .goal-value strong').textContent());assert.equal(await p.locator('.bar-pair').count(),7);assert.equal(await p.locator('.activity-values tbody tr').count(),7);await p.locator('.activity-values summary').click();assert.ok(await p.locator('.activity-values table').isVisible());assert.equal(await p.locator('.activity-values tbody tr').last().locator('td').first().textContent(),language==='vi'?'40 phút':'40 min');assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);await p.locator('.activity-values summary').click();assert.equal(await p.locator('.learning-pulse .pulse-metrics strong').first().textContent(),'1');}
-        if(v==='review'){assert.equal(await p.locator('.practice-stats strong').first().textContent(),'—','no practice history is not 0% accuracy');assert.ok(await p.locator('.adaptive-review-queue').isVisible());assert.equal(await p.locator('.practice-jumps button').count(),3);assert.ok(await p.locator('.topic-evidence summary').isVisible());}
+        if(v==='review'){assert.equal(await p.locator('.practice-stats strong').first().textContent(),'—','no practice history is not 0% accuracy');assert.ok(await p.locator('.adaptive-review-queue').isVisible());assert.equal(await p.locator('.practice-jumps button').count(),5);assert.ok(await p.locator('.topic-evidence summary').isVisible());}
         if(v==='calendar'){assert.ok(await p.locator('.adaptive-plan').isVisible());assert.equal(await p.locator('.adaptive-metrics strong').first().textContent(),'—','unknown availability is not zero');assert.equal(await p.locator('.capacity-meter.unknown').count(),7);assert.equal(await p.locator('#f-forecastGoal').inputValue(),'');assert.equal(await p.locator('.goal-forecast').count(),0);assert.ok(await p.locator('.exam-plan').isVisible());assert.equal(await p.locator('.exam-results').count(),0);}
         if(v==='dashboard'){assert.equal(await p.locator('#app .focus-main h2').count(),1);assert.equal(await p.locator('.focus-number').textContent(),'1');assert.equal(await p.locator('.orbital-illustration').count(),0);}
         if(v==='assistant'){
@@ -252,7 +252,7 @@ try{
       if(route.request().method()==='GET')return route.fulfill({json:{public:{available:true},managed:true}});
       const body=route.request().postDataJSON();assert.deepEqual(body.config,{mode:'public'});publicPosts.push(body.prompt);
       if(body.prompt==='Public quota test')return route.fulfill({status:429,headers:{'Retry-After':'60'},json:{error:'Public AI quota reached. Please wait or try again after the daily reset.',code:'PUBLIC_QUOTA'}});
-      if(body.prompt===knowledgePrompt)return route.fulfill({json:{mode:'ai',reply:['## Binary search','**Synthetic** provider response [K1]. Uncited [K2].','- Compare midpoint','- Narrow range','','```js','const result = values.find(x => x < 4); // '+ 'x'.repeat(160),'```','','| Step | Result |','| --- | --- |','| 1 | Found |','','<img src=x onerror=alert(1)>'].join('\n'),sources:[{key:'K1',title:'Binary search',reference:'Sample reference',url:'https://www.openstax.org/'}],references:[{key:'K2',title:'Further reading',url:'https://www.openstax.org/'}],actions:[],retrieval:{strategy:'hybrid',model:'@cf/baai/bge-m3',dimensions:1024}}});
+      if(body.prompt===knowledgePrompt)return route.fulfill({json:{mode:'ai',reply:['## Binary search','**Synthetic** provider response [K1]. Uncited [K2].','- Compare midpoint','- Narrow range','','```js','const result = values.find(x => x < 4); // '+ 'x'.repeat(160),'```','','| Step | Result |','| --- | ---: |','| 1 | Found |','','Use \\(x_1^2\\).','','$$','P(A)=\\frac{2}{5}\\times\\alpha','$$','','<img src=x onerror=alert(1)>'].join('\n'),sources:[{key:'K1',title:'Binary search',reference:'Sample reference',url:'https://www.openstax.org/'}],references:[{key:'K2',title:'Further reading',url:'https://www.openstax.org/'}],actions:[],retrieval:{strategy:'hybrid',model:'@cf/baai/bge-m3',dimensions:1024}}});
       if(body.prompt===renamePrompt)return route.fulfill({json:{mode:'workspace',inference:true,reply:'Review title-only proposal.',actions:[{name:'edit_material',materialId:'d1',title:'Demo blockchain renamed'}]}});
       if(body.prompt===flashPrompt)return route.fulfill({json:{mode:'ai',reply:'Review the proposed flashcards.',actions:[{name:'create_flashcards',cards:[{question:'Which data structure is FIFO?',answer:'Queue <img src=x onerror=alert(1)>',source:'Graph basics / Đồ thị'},{question:'What does BFS use?',answer:'Queue',source:'Graph basics / Đồ thị'}]}]}});
       if(body.prompt===quizPrompt)return route.fulfill({json:{mode:'ai',reply:'Review the proposed quiz.',actions:[{name:'create_practice',questions:[{question:'What does BFS use?',options:['Stack','Queue'],answer:'Queue',source:'Graph basics / Đồ thị'}]}]}});
@@ -269,7 +269,7 @@ try{
     await screenshot(p,name+'-demo-dashboard');
     await p.locator('.demo-tip [data-action=go-calendar]').click();
     assert.ok(await p.locator('.planner-insight').isVisible());const demoBefore=Number(await p.locator('#nav-count').textContent());
-    assert.ok(await p.locator('.adaptive-plan').isVisible());assert.equal(await p.locator('#f-available').inputValue(),'90');
+    assert.ok(await p.locator('.adaptive-plan').isVisible());await click(p,'demo-budget');assert.equal(await p.evaluate(()=>document.activeElement.id),'f-available');assert.equal(await p.locator('#f-available').inputValue(),'90');
     assert.ok(await p.locator('.capacity-warning').isVisible(),'sample 90 minute availability has a real 10 minute shortfall');
     assert.ok(await p.locator('.risk-detail').first().isVisible());
     assert.equal(await p.locator('#f-forecastGoal').inputValue(),'300');
@@ -316,7 +316,7 @@ try{
     assert.notEqual(await p.locator('.practice-stats strong').nth(0).textContent(),'—');
     assert.equal(await p.locator('.practice-stats strong').nth(1).textContent(),'0 / 1');
     assert.ok(Number(await p.locator('.practice-stats strong').nth(2).textContent())>=1);
-    await p.locator('.adaptive-review-queue [data-action=review-due]').first().click();
+    assert.ok(await p.locator('.next-review-cta').isVisible());await p.locator('.next-review-cta [data-action=review-due]').click();
     assert.equal(await p.locator('.practice-stats strong').nth(1).textContent(),'0 / 1','opening a scheduled item cannot record a rating');
     assert.ok(await p.locator('.adaptive-review-queue .adaptive-weakness').isVisible(),'actual attempt evidence reaches module');
     assert.ok(await p.locator('.learning-profile .profile-metrics').count()>0,'v2 profile displays actual separate outcomes');
@@ -324,12 +324,12 @@ try{
     await relearn.click();assert.equal(await p.locator('.practice-stats strong').nth(1).textContent(),'0 / 1','relearning navigation cannot rate a card');
     await screenshot(p,name+'-demo-review');
     assert.equal(await p.locator('.demo-checkpoints li.done').count(),2);
-    await p.locator('.topic-evidence summary').click();assert.ok(await p.locator('.topic-evidence .exam-topic').count()>0);assert.match(await p.locator('.topic-evidence').textContent(),/Blockchain fundamentals/);
+    await click(p,'jump-evidence');assert.equal(await p.locator('.topic-evidence').evaluate(el=>el.open),true);assert.ok(await p.locator('.topic-evidence .exam-topic').count()>0);assert.match(await p.locator('.topic-evidence').textContent(),/Blockchain fundamentals/);
     await p.locator('.demo-steps [data-action=go-dashboard]').click();assert.ok(await p.locator('.exam-pulse').isVisible());assert.match(await p.locator('.exam-pulse strong').textContent(),/\d+ \/ 8/);
     await p.locator('.demo-steps [data-action=go-review]').click();
     await p.locator('.demo-steps [data-action=go-assistant]').click();
     const demoTasks=Number(await p.locator('#nav-count').textContent());
-    await p.locator('[data-action=chat-starter][data-id="2"]').click();
+    await click(p,'demo-source-prompt');
     assert.equal(await p.locator('#prompt').inputValue(),knowledgePrompt,'localized read starter must prefill the expected question');
     await p.locator('.chat-send').click();await p.locator('.chat-message.assistant').nth(1).waitFor();
     await p.locator('.source-list .source-item').first().waitFor();
@@ -340,17 +340,17 @@ try{
     assert.equal(await response.locator('.inline-citation').count(),1,'uncited further reading must not become a citation');
     assert.equal(await response.locator('img').count(),0);
     assert.ok((await response.locator('pre code').textContent()).includes('x < 4'));
-    assert.equal(await response.locator('table tbody td').count(),2);
+    assert.equal(await response.locator('table tbody td').count(),2);assert.equal(await response.locator('math mfrac').count(),1);assert.equal(await response.locator('math msubsup').count(),1);assert.equal(await response.locator('td.math-table-right').count(),1);assert.equal(await response.locator('math').first().evaluate(el=>el.namespaceURI),'http://www.w3.org/1998/Math/MathML');
     assert.ok(await p.locator('.chat-messages').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'long code cannot overflow the conversation');
     const cited=await response.locator('.inline-citation').getAttribute('data-id');
     await response.locator('.inline-citation').click();
     assert.equal(await p.evaluate(()=>document.activeElement.id),cited);
-    await screenshot(p,name+'-demo-markdown');
+    await response.locator('.math-display').scrollIntoViewIfNeeded();await screenshot(p,name+'-demo-math');await click(p,'latest-reply');assert.match(await p.evaluate(()=>document.activeElement.id),/^message-\d+-author$/);await click(p,'chat-end');assert.equal(await p.evaluate(()=>document.activeElement.id),'prompt');await response.locator('.inline-citation').click();await screenshot(p,name+'-demo-markdown');
     assert.deepEqual(publicPosts,[knowledgePrompt],'public demo read prompt must reach the synthetic API unchanged');
     assert.equal(await p.locator('.action-card').count(),0,'read-only demo prompt must not propose a mutation');
     assert.equal(Number(await p.locator('#nav-count').textContent()),demoTasks);
-    await p.locator('#prompt').fill(taskPrompt);
-    await p.locator('.chat-send').click();await p.locator('.action-card[data-status=pending]').waitFor();
+    await click(p,'demo-task-prompt');assert.equal(await p.locator('#prompt').inputValue(),taskPrompt);assert.equal(publicPosts.length,1,'demo task prompt is draft only');
+    await p.locator('.chat-send').click();await p.locator('.action-card[data-status=pending]').waitFor();await click(p,'pending-approval');assert.ok(await p.evaluate(()=>document.activeElement.matches('.action-card[data-status=pending]')));
     assert.equal(Number(await p.locator('#nav-count').textContent()),demoTasks);
     await p.locator('.action-card [data-action=apply-action]').last().click();
     assert.ok(await p.locator('.action-card[data-status=applied]').isVisible());
@@ -362,7 +362,7 @@ try{
     await p.locator('.chat-error').last().waitFor();assert.deepEqual(publicPosts,[knowledgePrompt,taskPrompt,'Public quota test']);
     assert.match(await p.locator('.chat-header .pill').textContent(),drawer?/AI chưa khả dụng/:/AI unavailable/);
     assert.equal(await p.locator('.action-card').count(),1,'quota failure must not create local proposals');
-    assert.ok((await p.locator('.error-recovery').innerText()).includes('60'));
+    assert.ok((await p.locator('.error-recovery').innerText()).includes('60'));assert.match(await p.locator('.error-recovery').innerText(),drawer?/Có thể thử lại sau/:/Suggested retry after/);
     await p.locator('#prompt').fill('Keep this draft');
     await click(p,'restore-question');assert.equal(await p.locator('#prompt').inputValue(),'Keep this draft');
     await p.locator('#prompt').fill('');await click(p,'restore-question');
@@ -404,28 +404,30 @@ try{
     const ctx=await browser.newContext({viewport}),p=await ctx.newPage(),external=[],posts=[];
     p.on('pageerror',e=>errors.push(e.message));
     await ctx.route('**/*',r=>{const req=r.request();if(!req.url().startsWith(base+'/')){external.push(req.url());return r.abort()}if(req.method()!=='GET')posts.push(req.url());return r.continue()});
-    await view(p,'library');
+    await view(p,'library');assert.equal(await p.evaluate(()=>performance.getEntriesByType('resource').some(r=>/knowledge-document-import|pdf\.min\.js|pdf\.worker/.test(r.name))),false,'private parser must remain lazy');
     const snapshot=await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1'));
     const count=await p.locator('.document-row').count();
     const upload=async(name,bytes)=>{await p.locator('#private-doc-file').setInputFiles({name,mimeType:name.endsWith('.pdf')?'application/pdf':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:bytes});await p.getByText('Document ready for review',{exact:true}).waitFor({timeout:20000})};
     // Corrupt file rejected, then actual PDF with pages and source offsets.
     await p.locator('#private-doc-file').setInputFiles({name:'invalid.pdf',mimeType:'application/pdf',buffer:Buffer.from('bad')});
     await p.getByText('Invalid or unsupported PDF/DOCX file.',{exact:true}).waitFor();
-    await upload('lecture.pdf',pdf(['Binary search is a technique that halves a sorted search interval.','An integral describes accumulated change.']));
-    assert.match(await p.locator('.private-excerpt').first().textContent(),/Page 1.*Binary search/);
+    await click(p,'library-private');assert.ok(await p.evaluate(()=>document.activeElement.closest('.private-doc-panel')!==null));await upload('lecture.pdf',pdf(['Binary search is a technique that halves a sorted search interval.','An integral describes accumulated change.','Vectors represent displacement.','Matrices represent linear transforms.','A graph represents a network.','Probability measures uncertainty.','A set contains distinct elements.']));
+    assert.match(await p.locator('.private-excerpt').first().textContent(),/Page 1.*Binary search/);assert.equal(await p.locator('.private-results .private-excerpt').count(),5);await click(p,'private-doc-next');assert.equal(await p.locator('.private-results .private-excerpt').count(),2);assert.match(await p.locator('.private-excerpt').first().textContent(),/Page 6/);await click(p,'private-doc-prev');assert.equal(await p.locator('.private-results .private-excerpt').count(),5);
     await p.locator('#private-query').fill('binary search');await p.locator('#private-search-form button').click();
     assert.equal(await p.locator('.private-results .private-excerpt').count(),1);
-    await click(p,'private-doc-pack');assert.match(await p.locator('.private-study-pack').textContent(),/Proposed answer: Binary search/);
+    await p.locator('#private-query').fill('binary search; unsupported zebracorn');await p.locator('#private-search-form button').click();assert.match(await p.locator('.private-coverage').textContent(),/Only part.*Matched terms: binary search.*No matching excerpt returned: unsupported zebracorn/s);await click(p,'private-doc-pack');assert.match(await p.locator('.private-study-pack').textContent(),/Partial search coverage/);
+    await p.locator('#private-query').fill('binary search');await p.locator('#private-search-form button').click();assert.equal(await p.locator('.private-coverage').count(),0);
+    await p.locator('#private-query').fill('unsubmitted draft');await click(p,'private-doc-pack');assert.match(await p.locator('.private-study-pack').textContent(),/Proposed answer: Binary search/);assert.match(await p.locator('.private-study-pack').textContent(),/Based on submitted search: binary search/);await click(p,'clear-private-search');assert.equal(await p.locator('#private-query').inputValue(),'');assert.equal(await p.locator('.private-excerpt').count(),5);
     assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1')),snapshot);
     assert.equal(await p.locator('.document-row').count(),count);
     await click(p,'save-private-excerpt');assert.match(await p.locator('#f-text').inputValue(),/Page 1.*\n\nBinary search/s);
     await click(p,'close-modal');assert.equal(await p.locator('.document-row').count(),count);
     // Actual Vietnamese DOCX and literal untrusted markup; no HTML interpretation.
-    const docx=zip(body(para('Tìm kiếm nhị phân là kỹ thuật chia đôi phạm vi tìm kiếm. &lt;img src=x onerror=alert(1)&gt;')+para('Một đoạn văn về tích phân và diện tích.')));
+    const docx=zip(body(para('Tìm kiếm nhị phân là kỹ thuật chia đôi phạm vi tìm kiếm. &lt;img src=x onerror=alert(1)&gt;')+para('Một đoạn văn về tích phân và diện tích.')+'<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Chương 2 &lt;img src=x&gt;</w:t></w:r></w:p>'+para('Ma trận và phép biến đổi tuyến tính.')));
     await upload('lecture.docx',docx);
     assert.match(await p.locator('.private-excerpt').first().textContent(),/Paragraph 1.*Tìm kiếm nhị phân/);
     assert.match(await p.locator('.private-excerpt').first().textContent(),/<img src=x onerror=alert\(1\)>/);
-    assert.equal(await p.locator('.private-results img').count(),0);
+    assert.equal(await p.locator('.private-results img').count(),0);assert.match(await p.locator('.private-results .private-excerpt').last().textContent(),/Paragraph 4.*Document heading \(paragraph 3\): Chương 2 <img src=x>.*Ma trận/s);
     await p.locator('#private-query').fill('tim kiem nhi phan');await p.locator('#private-search-form button').click();
     assert.equal(await p.locator('.private-results .private-excerpt').count(),1);
     await click(p,'private-doc-pack');assert.match(await p.locator('.private-study-pack').textContent(),/Proposed answer: Tìm kiếm nhị phân/);
