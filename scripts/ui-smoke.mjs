@@ -391,7 +391,7 @@ try{
     await screenshot(p,name+'-demo-assistant');
     assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1')),normalSnapshot);
     assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-ui-weekly-goal-v1')),goalSnapshot);
-    await p.reload();assert.equal(Number(await p.locator('#nav-count').textContent()),3);assert.equal(await p.locator('.exam-pulse').count(),0);
+    await p.reload();await p.locator('#app[data-page=assistant] h1').waitFor();assert.equal(Number(await p.locator('#nav-count').textContent()),3);assert.equal(await p.locator('.exam-pulse').count(),0);
     await p.locator('a[href="?demo=0#dashboard"]').click();await p.locator('#app[data-page=dashboard]').waitFor();
     assert.equal(await p.evaluate(()=>localStorage.getItem('uniagent-workspace-v1')),normalSnapshot);
     assert.equal(await p.locator('.weekly-goal progress').getAttribute('max'),'360');
@@ -441,7 +441,7 @@ try{
     const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('uniagent-workspace-v1')));
     assert.ok(saved.docs.some(d=>d.title.startsWith('lecture.docx')&&d.text.includes('Tìm kiếm nhị phân')));
     assert.ok(!JSON.stringify(saved).includes('Một đoạn văn về tích phân'));
-    await p.reload();assert.equal(await p.locator('.private-excerpt').count(),0);
+    await p.reload();await p.locator('#app[data-page=library] h1').waitFor();assert.equal(await p.locator('.private-excerpt').count(),0);
     assert.deepEqual(external,[]);assert.deepEqual(posts,[]);
     await ctx.close();console.log('PASS '+device+': real PDF/DOCX local extraction, search, source, cloze preview, unsafe text, explicit save, reload and no external requests');
   }
